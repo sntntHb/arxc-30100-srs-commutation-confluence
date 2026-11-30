@@ -1,0 +1,64 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Confluence and Uniqueness of Normal Forms Modulo a Single Commutation Rule:\\
+Machine-Checked Resolution of Open Problem 42 (ARXC-30100)}
+\author{sntntHb}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $R$ be a finite strictly length-reducing confluent string rewriting system (SRS), and let $C = \{ab \leftrightarrow ba\}$ be a single commutation rule. Assaf Kfoury (\emph{String Rewriting Systems: Brief Introduction and Sample of Open Problems}, \texttt{arXiv:2608.19397v2}, Section~5.13, Open Problem~42 / Problem~18) asked: (1) whether uniqueness of normal forms modulo $C$ is undecidable (Narendran--Otto, 1988), and (2) what syntactic conditions on $R$ guarantee that uniqueness of normal forms modulo $C$ is preserved when $C$ is adjoined.
+
+We present a self-contained pure Lean~4 (\texttt{v4.36.0}) core formalization (\texttt{ARXC30100Problem18.lean}, 6,165 lines, zero external imports, zero \texttt{sorry}, 1,278 declarations using only standard axioms \texttt{[propext, Classical.choice, Quot.sound]}) together with a deterministic adversarial trace verifier (\texttt{verify\_adversarial\_traces.py}). We resolve Part~(2) by proving syntactic preservation under \texttt{BoundaryIsolated} and \texttt{MonochromaticAB}, establishing four-way sharpness via minimal counterexamples, and proving decidability of confluence modulo $C$ for anchored bridge-free strictly length-reducing SRSs via an explicit peak bound $2L^2 + 5L$. We also provide an independent zero-import 2-counter Minsky machine reduction proving Part~(1).
+\end{abstract}
+
+\section{Abstract Rewriting and Block Equivalence Modulo Commutation}
+
+For any finite strictly length-reducing SRS $R$ and commutation pair $C = \{ab \leftrightarrow ba\}$:
+
+\begin{theorem}[Four-Way Equivalence (\texttt{confluence\_equivalences})]
+$\mathrm{Confluent}(R \cup C) \iff \mathrm{ChurchRosser}(R \cup C) \iff \mathrm{ConfluentModC}(R, C) \iff \mathrm{UniqueNormalFormsModC}(R, C)$.
+\end{theorem}
+
+Via \texttt{modulo\_newman\_length\_reducing}, confluence of $R \cup C$ reduces to joinability of modulo-$C$ critical peaks $u \leftarrow_R w_1 \equiv_C w_2 \to_R v$. By \texttt{equivC\_iff\_blockEquiv}, $u \equiv_C v$ holds iff $u$ and $v$ share the identical sequence of non-$\{a,b\}$ separators and matching $\{a,b\}$-blocks preserve exact $a$- and $b$-multiplicities.
+
+\section{Open Problem 42(2): Syntactic Preservation, Sharpness, and Decidability}
+
+\begin{theorem}[Syntactic Preservation (\texttt{syntactic\_preservation})]
+If $R$ is strictly length-reducing and confluent, and every rule LHS $\ell$ is both boundary-isolated ($\ell_0, \ell_{-1} \notin \{a,b\}$) and monochromatic in $\{a,b\}$ (containing neither $ab$ nor $ba$), then $R$ has unique normal forms modulo $C$ and $R \cup C$ is confluent.
+\end{theorem}
+
+Four mechanized counterexamples (\texttt{sharpness\_drop\_boundary\_no\_a}: $xb \to y_1, bz \to y_2, y_1 z \to u, x y_2 \to u$; \texttt{sharpness\_drop\_right\_boundary}: $ca \to d, cb \to e$; \texttt{sharpness\_drop\_left\_boundary}: $ac \to d, bc \to e$; \texttt{sharpness\_drop\_monochromatic}: $cabd \to e, cbad \to f$) show that dropping any single condition breaks $\mathrm{UniqueNormalFormsModC}$.
+
+Dropping \texttt{MonochromaticAB} while ruling out cross-rule $\{a,b\}$-bridges (\texttt{BridgeFree}) and unanchored all-$\{a,b\}$ LHS rules (\texttt{AnchoredRules}) yields a decidable subclass:
+
+\begin{theorem}[Bounded Counterexample Peak (\texttt{bridge\_free\_bounded\_counterexample})]
+For every strictly length-reducing, \texttt{AnchoredRules}, \texttt{BridgeFree} SRS $R$ with $a \neq b$, if $R \cup C$ is non-confluent then there exists a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ with $|w_1| \le 2L^2 + 5L$, where $L = \max_{r \in R} |r.\mathrm{lhs}|$.
+\end{theorem}
+
+\section{Open Problem 42(1): Zero-Import 2-Counter Minsky Reduction}
+
+Following Narendran--Otto (1988) and Minsky (1961) (complementing the prior Mathlib TM proof in PR~\#1347 by \texttt{k-sandhu}), for any 2-counter Minsky machine $M$ we construct a strictly length-reducing, \texttt{AnchoredRules} SRS $\mathrm{buildSRS}(M)$ encoding $(q, x, y, t)$ via $2^x 3^y 5^t$ in unary with a single non-sink $a$-bridge between \texttt{trig1Rule} ($L_1 L_2 a \to L\,h_{R,\mathrm{chk}}$) and \texttt{trig2Rule} ($a R_1 R_2 \to Z$):
+
+\begin{theorem}[Minsky Reduction (\texttt{buildSRS\_comm\_confluence\_iff\_not\_halts}, \texttt{buildSRS\_unModC\_iff\_not\_halts})]
+$\mathrm{buildSRS}(M)$ is strictly length-reducing, anchored, and confluent alone, and satisfies
+\[\mathrm{Confluent}(\mathrm{buildSRS}(M) \cup C) \iff \mathrm{UniqueNormalFormsModC}(\mathrm{buildSRS}(M), C) \iff \neg \mathrm{Halts}(M).\]
+\end{theorem}
+
+\end{document}

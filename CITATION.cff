@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
+title: "Formal Lean 4.36.0 Proof & Adversarial Trace Verifier for Confluence Modulo Commutation in String Rewriting Systems (ARXC-30100)"
+type: software
+authors:
+  - alias: "sntntHb"
+version: "1.0.0"
+date-released: "2026-12-01"
+repository-code: "https://github.com/sntntHb/arxc-30100-srs-commutation-confluence"
+license: "MIT"
+keywords:
+  - "string rewriting systems"
+  - "confluence modulo commutation"
+  - "Thue systems"
+  - "Minsky machines"
+  - "undecidability"
+  - "Lean 4"
+  - "formal verification"
+  - "ARXC-30100"

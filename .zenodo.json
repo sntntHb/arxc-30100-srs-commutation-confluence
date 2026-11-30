@@ -1,0 +1,34 @@
+{
+  "title": "Formal Lean 4.36.0 Proof & Adversarial Trace Verifier for Confluence Modulo Commutation in String Rewriting Systems (ARXC-30100)",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "sntntHb"
+    }
+  ],
+  "description": "Machine-checked pure Lean 4.36.0 core formalization (ARXC30100Problem18.lean, 6,165 lines, zero external imports, 1,278 declarations, zero sorry, standard axioms [propext, Classical.choice, Quot.sound] only) and deterministic adversarial trace verifier (verify_adversarial_traces.py) addressing Open Problem 42 (Problem 18(1) & 18(2)) of Assaf Kfoury (arXiv:2608.19397v2, ARXC-30100). Completely resolves Part (2) via syntactic preservation under BoundaryIsolated and MonochromaticAB, four mechanized sharpness counterexamples showing every hypothesis is necessary, and an anchored bridge-free bounded-counterexample decidability theorem (2L^2 + 5L peak bound); also provides an independent zero-import 2-counter Minsky machine reduction proving Part (1), building on Narendran & Otto (1988), Minsky (1961), and merged PR #1347 (k-sandhu).",
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "string rewriting systems",
+    "confluence modulo commutation",
+    "Thue systems",
+    "Minsky machines",
+    "undecidability",
+    "Lean 4",
+    "formal verification",
+    "ARXC-30100"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "arXiv:2608.19397v2",
+      "relation": "references",
+      "scheme": "arxiv"
+    },
+    {
+      "identifier": "https://github.com/Okidoki9903/unsolved-science/pull/2781",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
