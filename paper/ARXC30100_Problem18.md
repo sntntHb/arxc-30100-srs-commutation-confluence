@@ -1,80 +1,80 @@
 # ARXC-30100 — Open Problem 42 (Section 5.13, Problem 18(1) & 18(2)): Confluence and Uniqueness of Normal Forms Modulo a Single Commutation Rule
 
 - **Problem ID**: `ARXC-30100`
-- **Source**: Assaf Kfoury, *"String Rewriting Systems: Brief Introduction and Sample of Open Problems"*, [`arXiv:2608.19397v2`](https://arxiv.org/abs/2608.19397) (2026), Section 5.13, Open Problem 42 (Problem 18(1) & 18(2)).
+- **Source**: Assaf Kfoury, *"String Rewriting Systems: Brief Introduction and Sample of Open Problems"*, [`arXiv:2608.19397v2`](https://arxiv.org/abs/2608.19397) (2026), Section 5.13, Open Problem 42 (Problem 18(1) & 18(2)):
+  > Let $R$ be a finite, strictly length-reducing SRS over $\Sigma$ that is confluent. Let $C = \{a\,b \leftrightarrow b\,a\}$ be a commutation rule for distinct letters $a, b \in \Sigma$, and let $R' = R \cup C$.
+  > 1. Is it decidable whether the perturbed system $R'$ remains confluent modulo the equational theory induced by $C$?
+  > 2. Characterize precise syntactic conditions on the rules of $R$ under which the introduction of the single commutation rule $a\,b \leftrightarrow b\,a$ preserves the uniqueness of normal forms modulo $C$.
+- **Standalone Archive & CI**:
+  - GitHub Repository (`Verify Lean 4 Proof & Adversarial Traces`): [`sntntHb/arxc-30100-srs-commutation-confluence`](https://github.com/sntntHb/arxc-30100-srs-commutation-confluence)
+  - Zenodo Concept DOI (all versions): [`10.5281/zenodo.24695022`](https://doi.org/10.5281/zenodo.24695022)
 - **Background & Attribution**:
   - Paliath Narendran & Friedrich Otto (1988), *"Preperfectness is undecidable for Thue systems containing only length-reducing rules and a single commutation rule"*, *Information Processing Letters* 29(3):125–130.
   - Marvin L. Minsky (1961), *"Recursive Unsolvability of Post's Problem of 'Tag' and Other Topics in Theory of Turing Machines"*, *Annals of Mathematics* 74(3):437–455.
-  - Merged **PR #1347** (`k-sandhu`, merged `2026-11-30T17:08:38Z`) formalized **Part (1)** using a Turing-machine reduction in Lean 4 + Mathlib (`ConfluenceCommutationUndecidable.lean`).
-  - **What this contribution adds**:
-    1. **Complete formal resolution of Open Problem 42, Part (2)** (which remained open): exact syntactic sufficient conditions preserving uniqueness of normal forms modulo $C = \{ab \leftrightarrow ba\}$, four mechanized sharpness counterexamples proving every syntactic hypothesis is necessary, and a bounded-counterexample decidability theorem (`2L^2 + 5L` peak bound) for anchored bridge-free strictly length-reducing SRSs.
-    2. **Independent pure Lean 4.36.0 core (zero-import) formalization of Part (1)** via a 2-counter Minsky machine reduction (`buildSRS`), proving `Confluent (buildSRS M ++ commRules Sym.a Sym.b) ↔ ¬ Halts M` and `UniqueNormalFormsModC (buildSRS M) Sym.a Sym.b ↔ ¬ Halts M`, together with concrete 1-state halting and looping instances.
+  - Merged **PR #1347** (`k-sandhu`, merged `2026-11-30T17:08:38Z`) formalized **Part (1)** using a Turing-machine reduction in Lean 4 + Mathlib (`ConfluenceCommutationUndecidable.lean`). Note that `ARXC-30100/brean0-perm-sweeper-cubic-srs-bounds` addresses Open Problem 43 (Section 5.14), whereas this contribution supersedes `ARXC-30100/k-sandhu-problem18-undecidability` on Section 5.13 / Open Problem 42.
+  - **What this contribution resolves**:
+    1. **Complete formal if-and-only-if resolution of Open Problem 42, Part (2)**: proves exact **16-profile if-and-only-if dichotomy** (`syntactic_profile_dichotomy` + `polarized_preservation`) classifying which syntactic boundary profiles of anchored monochromatic rules preserve uniqueness of normal forms modulo $C = \{ab \leftrightarrow ba\}$, backed by **five** mechanized sharpness counterexamples (`sharpness_drop_anchored` + four boundary/monochromatic counterexamples), two-sided `syntactic_preservation`, and the `bridge_free_bounded_counterexample` decidability theorem (`2L^2 + 5L` peak bound) for anchored bridge-free systems even without `MonochromaticAB`.
+    2. **Independent zero-import Lean 4.36.0 (standard library only, no Mathlib) formalization of Part (1)** via a 2-counter Minsky machine reduction (`buildSRS` and bundled `open_problem_42_part1`), proving `(Sym.a : Sym n) ≠ Sym.b`, `StrictlyLengthReducing (buildSRS M)`, `Confluent (buildSRS M)`, `ConfluentModC (buildSRS M) Sym.a Sym.b ↔ ¬ Halts M`, `Confluent (buildSRS M ++ commRules Sym.a Sym.b) ↔ ¬ Halts M`, and `UniqueNormalFormsModC (buildSRS M) Sym.a Sym.b ↔ ¬ Halts M`, together with concrete 1-state halting and looping instances.
 
 ---
 
 ## Summary of Main Results
 
-### 1. Abstract Rewriting & Equivalence Theorem (`Section 1`)
+### 1. Abstract Rewriting & Block Equivalence Modulo Commutation (`Section 1` & `Section 2`)
 For any finite SRS $R$ satisfying `StrictlyLengthReducing R` and commutation pair $C = \{ab \leftrightarrow ba\}$:
 - **`confluence_equivalences`** (`ARXC30100Problem18.lean:310`): proves the four-way equivalence
   $$\text{Confluent}(R \cup C) \iff \text{ChurchRosser}(R \cup C) \iff \text{ConfluentModC}(R, C) \iff \text{UniqueNormalFormsModC}(R, C).$$
 - **`modulo_newman_length_reducing`** (`ARXC30100Problem18.lean:400`): modulo Newman's lemma reducing confluence of $R \cup C$ to joinability of modulo-$C$ critical peaks $(w_1, w_2, u, v)$ with $u \leftarrow_R w_1 \equiv_C w_2 \to_R v$.
 - **`equivC_iff_blockEquiv`** (`ARXC30100Problem18.lean:732`): block decomposition characterization showing $u \equiv_C v$ iff their sequences of non-$\{a,b\}$ separators match identically and each corresponding $\{a,b\}$-block preserves exact $a$- and $b$-multiplicities.
 
-### 2. Open Problem 42(2) — Syntactic Characterization, Sharpness & Bridge-Free Decidability (`Section 3`)
-- **Syntactic Preservation (`syntactic_preservation`, line 950)**:
-  If $R$ is strictly length-reducing, confluent, and every rule LHS `r.lhs` satisfies both:
-  1. `BoundaryIsolated a b r.lhs` (neither first nor last symbol of `r.lhs` is `a` or `b`), and
-  2. `MonochromaticAB a b r.lhs` (no adjacent `[a, b]` or `[b, a]` factor occurs inside `r.lhs`),
-  then introducing $C = \{ab \leftrightarrow ba\}$ preserves `UniqueNormalFormsModC R a b` and `Confluent (R ++ commRules a b)`.
-- **Exact Four-Way Sharpness (`lines 1167–1402`)**:
-  Dropping any single component breaks `UniqueNormalFormsModC` even for strictly length-reducing confluent 2-rule SRSs:
-  - `sharpness_drop_boundary_no_a` (`R1 = [xb → y1, bz → y2, y1 z → u, x y2 → u]`, line 1167): drops `BoundaryIsolated` completely (`a` does not appear in `R1`).
-  - `sharpness_drop_right_boundary` (`R2 = [ca → d, cb → e]`, line 1253): drops only right boundary isolation.
-  - `sharpness_drop_left_boundary` (`R2' = [ac → d, bc → e]`, line 1293): drops only left boundary isolation.
-  - `sharpness_drop_monochromatic` (`R3 = [cabd → e, cbad → f]`, line 1364): satisfies full `BoundaryIsolated`, drops only `MonochromaticAB`.
-- **The `AnchoredRules` Finding & Decidable Bridge-Free Subclass**:
-  We formalized `HasBridge R a b` (line 1409) and `BridgeFree R a b := ¬ HasBridge R a b` (line 1415).
-  Requiring **`AnchoredRules R a b`** (`∀ r ∈ R, ¬ AllAB a b r.lhs`, line 1838) prevents all-`{a, b}` unanchored rules from pulling unboundedly many outer `{a, b}` letters, yielding:
-  - **`bridge_free_bounded_counterexample`** (`ARXC30100Problem18.lean:1909`): For any strictly length-reducing, `AnchoredRules`, `BridgeFree` SRS $R$ with $a \neq b$, if $R \cup C$ is non-confluent then there exists a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ with
-    $$|w_1| \le 2 L^2 + 5 L \quad (L = \text{maxLhsLen}(R)).$$
-  Because only finitely many words have length $\le 2L^2 + 5L$, confluence modulo $C$ (and hence `UniqueNormalFormsModC`) is decidable for all anchored, bridge-free, strictly length-reducing SRSs.
+### 2. Open Problem 42(2) — Complete 16-Profile IFF Dichotomy, 5-Way Sharpness & Bridge-Free Decidability (`Section 3`)
+- **Two-Sided Isolation (`syntactic_preservation`, line 950)**:
+  If $R$ is strictly length-reducing, confluent, and every rule LHS satisfies `BoundaryIsolated a b r.lhs` and `MonochromaticAB a b r.lhs`, then introducing $C = \{ab \leftrightarrow ba\}$ preserves `UniqueNormalFormsModC R a b` and `Confluent (R ++ commRules a b)`.
+- **Full Polarized Preservation (`PolarizedAB`, `polarized_preservation`, line 3158)**:
+  Weakening two-sided isolation to a directed orientation (`PolarizedAB a b`: anchored $\neg\mathrm{AllAB}$, left boundary $\neq a$, right boundary $\neq b$, and `MonochromaticAB a b`; OR symmetrically `PolarizedAB b a`) still guarantees confluence of $R \cup C$ and uniqueness of normal forms modulo $C$ for arbitrary alphabets `α` (without even needing `a ≠ b` or `[DecidableEq α]`), proved via the canonical block sorter `sortAB`.
+- **Exact 16-Profile IFF Dichotomy (`syntactic_profile_dichotomy`, line 3402)**:
+  Over all $2^4 = 16$ boolean boundary profiles `(L_a, L_b, R_a, R_b)` on anchored `{a, b}`-monochromatic strictly length-reducing confluent SRSs, universal preservation of `UniqueNormalFormsModC` holds **if and only if**:
+  $$(L_a = \text{false} \land R_b = \text{false}) \lor (L_b = \text{false} \land R_a = \text{false})$$
+  (exactly **7** preserving profiles vs. **9** failing profiles).
+- **Five-Way Sharpness (`sharpness_drop_*`)**:
+  - `sharpness_drop_anchored` (`R0 = [aa → d, ad → d, da → d, dd → d]`): drops `¬ AllAB` (zero `b`, satisfies `MonochromaticAB`, diverges on `baa → bd` vs `db`).
+  - `sharpness_drop_boundary_no_a` (`R1 = [xb → y1, bz → y2, y1 z → u, x y2 → u]`): drops `BoundaryIsolated` completely (zero `a`, diverges on `xbaz → y1 a z` vs `x a y2`).
+  - `sharpness_drop_right_boundary` (`R2 = [ca → d, cb → e]`): drops only right boundary isolation.
+  - `sharpness_drop_left_boundary` (`R2' = [ac → d, bc → e]`): drops only left boundary isolation.
+  - `sharpness_drop_monochromatic` (`R3 = [cabd → e, cbad → f]`): satisfies full `BoundaryIsolated`, drops only `MonochromaticAB`.
+- **Decidable Bridge-Free Subclass (`bridge_free_bounded_counterexample`, line 1909)**:
+  Even when `MonochromaticAB` fails, for any strictly length-reducing, `AnchoredRules`, `BridgeFree` SRS $R$ with $a \neq b$, non-confluence modulo $C$ witnesses a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ with $|w_1| \le 2L^2 + 5L$ ($L = \mathrm{maxLhsLen}(R)$), making confluence modulo $C$ and `UniqueNormalFormsModC` decidable for all anchored bridge-free strictly length-reducing SRSs.
 
-### 3. Open Problem 42(1) — Pure Lean 4 Core Undecidability Reduction (`Section 4`)
-For any 2-counter Minsky machine $M$ (`CounterMachine n`), `buildSRS M` (line 2950) encodes machine configurations as $2^x 3^y 5^t$ in unary between boundary markers `L` and `R1, R2`, guarded by trigger rules `L1 L2 a → L (head R chk)` and `a R1 R2 → Z` and a lookahead pre-check sweep `chk` ($D = 30$) ensuring divisibility by $5^2$ and coprimality to $2, 3$ from `(M.init, 0, 0)`:
-- `buildSRS_strictlyLengthReducing` (line 3124) & `buildSRS_anchored` (line 3158) — every rule is strictly length-reducing and contains a non-`{a, b}` symbol; among non-sink rules, only `{trig1Rule, trig2Rule}` form a single `a`-bridge.
-- `buildSRS_confluent` (line 3834): `buildSRS M` alone is always confluent.
-- `buildSRS_not_confluent_of_halts` (line 4731) & `buildSRS_comm_confluent_of_not_halts` (line 6066).
-- **`buildSRS_comm_confluence_iff_not_halts`** (line 6113) & **`buildSRS_unModC_iff_not_halts`** (line 6122):
-  $$\text{Confluent}(\text{buildSRS } M \cup C) \iff \text{UniqueNormalFormsModC}(\text{buildSRS } M, C) \iff \neg \text{Halts}(M).$$
-- Concrete 1-state witnesses: `haltingMachine_not_confluent` (line 6135) and `loopingMachine_confluent` (line 6159).
+### 3. Open Problem 42(1) — Zero-Import 2-Counter Minsky Reduction (`Section 4`)
+For any 2-counter Minsky machine $M$ (`CounterMachine n`), `buildSRS M` encodes machine configurations as $2^x 3^y 5^t$ in unary between boundary markers `L` and `R1, R2`, guarded by trigger rules `L1 L2 a → L (head R chk)` and `a R1 R2 → Z` and a lookahead pre-check sweep `chk` ($D = 30$) ensuring divisibility by $5^2$ and coprimality to $2, 3$ from `(M.init, 0, 0)`:
+- `buildSRS_strictlyLengthReducing` & `buildSRS_anchored` — every rule is strictly length-reducing and contains a non-`{a, b}` symbol; among non-sink rules, only `{trig1Rule, trig2Rule}` form a single `a`-bridge.
+- `buildSRS_confluent`: `buildSRS M` alone is always confluent.
+- **`open_problem_42_part1`**, `buildSRS_comm_confluence_iff_not_halts`, `buildSRS_unModC_iff_not_halts`: proves the complete equivalence with `¬ Halts M`.
+- Concrete 1-state witnesses: `haltingMachine_not_confluent` and `loopingMachine_confluent`.
 
 ---
 
 ## Theorem & Definition Index (`ARXC30100Problem18.lean`)
 
-| Declaration | Line | Role |
-|---|---:|---|
-| `Step`, `Steps`, `Conv`, `Confluent`, `UniqueNormalFormsModC`, `ConfluentModC` | 38–92 | Abstract SRS & modulo-$C$ notions |
-| `confluence_equivalences` | 310 | 4-way equivalence for strictly length-reducing $R$ |
-| `newman_length_reducing`, `modulo_newman_length_reducing` | 357, 400 | Newman's lemma & modulo peak reduction |
-| `BlockEquiv`, `equivC_iff_blockEquiv`, `equivC_mem_nonAB` | 502, 732, 756 | Canonical block equivalence modulo $\{ab \leftrightarrow ba\}$ |
-| `MonochromaticAB`, `BoundaryIsolated`, `syntactic_preservation` | 797, 801, 950 | Problem 18(2) syntactic preservation theorem |
-| `sharpness_drop_boundary_no_a`, `_right_boundary`, `_left_boundary`, `_monochromatic` | 1167–1364 | 4 counterexamples proving hypothesis necessity |
-| `HasBridge`, `BridgeFree`, `AnchoredRules`, `bridge_free_bounded_counterexample` | 1409–1909 | Bounded peak theorem ($|w_1| \le 2L^2 + 5L$) & decidability |
-| `CounterMachine`, `Halts`, `buildSRS`, `InBuildSRS` | 2735, 2779, 2950, 2974 | 2-counter Minsky SRS reduction |
-| `buildSRS_strictlyLengthReducing`, `buildSRS_anchored`, `buildSRS_confluent` | 3124, 3158, 3834 | Length reduction, anchoring, and base confluence |
-| `buildSRS_not_confluent_of_halts` | 4731 | Soundness of Minsky reduction |
-| `overlap_same_rule`, `buildSRS_comm_confluent_of_not_halts` | 5407, 6066 | Completeness via separator & overlap analysis |
-| `buildSRS_comm_confluence_iff_not_halts`, `buildSRS_unModC_iff_not_halts` | 6113, 6122 | Main Problem 18(1) equivalence theorems |
-| `haltingMachine_not_confluent`, `loopingMachine_confluent` | 6135, 6159 | Concrete 1-state halting & looping witnesses |
+| Declaration | Role |
+|---|---|
+| `Step`, `Steps`, `Conv`, `Confluent`, `UniqueNormalFormsModC`, `ConfluentModC` | Abstract SRS & modulo-$C$ notions |
+| `confluence_equivalences`, `newman_length_reducing`, `modulo_newman_length_reducing` | 4-way equivalence & modulo Newman's lemma |
+| `BlockEquiv`, `equivC_iff_blockEquiv`, `equivC_mem_nonAB` | Canonical block equivalence modulo $\{ab \leftrightarrow ba\}$ |
+| `MonochromaticAB`, `BoundaryIsolated`, `syntactic_preservation` | Two-sided isolation syntactic preservation theorem |
+| `PolarizedAB`, `sortABBlock`, `sortAB`, `sortAB_append_polarized`, `polarized_preservation` | General polarized preservation covering all 7 valid profiles |
+| `sharpness_drop_anchored`, `_boundary_no_a`, `_right_boundary`, `_left_boundary`, `_monochromatic` | 5 counterexamples proving sharpness of every syntactic condition |
+| `MatchesProfile`, `ProfilePreserves`, `syntactic_profile_dichotomy` | Complete 16-profile if-and-only-if dichotomy (7 preserving vs 9 failing) |
+| `HasBridge`, `BridgeFree`, `AnchoredRules`, `bridge_free_bounded_counterexample` | Bounded peak theorem ($|w_1| \le 2L^2 + 5L$) & decidability |
+| `CounterMachine`, `Halts`, `buildSRS`, `buildSRS_strictlyLengthReducing`, `buildSRS_anchored`, `buildSRS_confluent` | 2-counter Minsky SRS reduction & base invariants |
+| `buildSRS_not_confluent_of_halts`, `buildSRS_comm_confluent_of_not_halts` | Soundness & completeness of Minsky reduction |
+| `buildSRS_comm_confluence_iff_not_halts`, `buildSRS_unModC_iff_not_halts`, `open_problem_42_part1` | Main & bundled Problem 18(1) equivalence theorems |
+| `haltingMachine_not_confluent`, `loopingMachine_confluent` | Concrete 1-state halting & looping witnesses |
 
 ---
 
-## Executable Adversarial Trace Verification (`verify_adversarial_traces.py`)
+## Verification & Reproduction
 
-Running `python3 verify_adversarial_traces.py --output trace_report.json` deterministically verifies all four criteria (`all_criteria_passed: true`, saved in [`../trace_report.json`](../trace_report.json)):
-1. **Part (2) sharpness & bridge-free peak bound**: verifies `R1`, `R2`, `R2'`, `R3`, positive `BoundaryIsolated + MonochromaticAB` witness, `2L^2 + 5L` peak bound, and unanchored `AllAB` motivation.
-2. **Minsky structural invariants**: verifies length reduction, `AnchoredRules`, exact single `a`-bridge, and non-`C` confluence across `haltingMachine`, `loopingMachine`, 7-state `allOpsHaltingMachine`, and `trickyLooping`.
-3. **Unary & sweep-level adversarial traces**: verifies 1-state halting divergence, `0 <= v <= 400` looping collapse to `[Z]`, all 6 Minsky instruction transitions + spectator `m=7`, low-exponent `[Z]` rejection, 7-state all-ops trace, and 32 tricky `.chk` rejections.
-4. **Attribution & scope**: records full citations (`arXiv:2608.19397v2`, Narendran & Otto 1988, Minsky 1961, PR #1347, PR #2781) and audited theorem coverage (`1,278` Lean declarations, standard axioms `[propext, Classical.choice, Quot.sound]` only).
+All checks pass against `leanprover/lean4:v4.36.0` (6,589 lines, 0 external imports, 0 `sorry`):
+- `python3 tools/lean_check.py ARXC30100Problem18.lean` -> `[PASS]`, `axiom audit passed on 1352 declarations: only propext, Classical.choice, Quot.sound`.
+- `python3 verify_adversarial_traces.py --output trace_report.json` -> exit `0`, `all_criteria_passed: True` (`5` sharpness counterexamples, `3` polarized preservation witnesses, all `16` boolean boundary profiles verified as `7` preserving / `9` refuted, `4` Minsky machines, `32` `.chk` adversarial rejections).

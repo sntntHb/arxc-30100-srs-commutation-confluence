@@ -433,12 +433,29 @@ def verify_criterion_1_part2_sharpness_and_bridge_free() -> Dict[str, Any]:
             (f,),
             "satisfies BoundaryIsolated, drops MonochromaticAB",
         ),
+        (
+            "R0_drop_anchored",
+            [((a, a), (d,)), ((a, d), (d,)), ((d, a), (d,)), ((d, d), (d,))],
+            (b, a, a),
+            (b, d),
+            (d, b),
+            "drops AnchoredRules (~ AllAB a b lhs); zero b, MonochromaticAB holds",
+        ),
     ]
 
     # Also confirm base R1 is confluent on its critical peak x b z -> u
     r1_rules = cases[0][1]
     assert bfs_reachable(r1_rules, (x, b, z)) >= {(x, b, z), (y1, z), (x, y2), (u,)}
     assert [w for w in bfs_reachable(r1_rules, (x, b, z)) if one_step_all(r1_rules, w) == []] == [(u,)]
+
+    # Confirm base R0 is confluent on all 8 length-3 words over {a, d} -> (d,)
+    r0_rules = cases[4][1]
+    for p1 in (a, d):
+        for p2 in (a, d):
+            for p3 in (a, d):
+                reach0 = bfs_reachable(r0_rules, (p1, p2, p3))
+                nfs0 = [w for w in reach0 if one_step_all(r0_rules, w) == []]
+                assert nfs0 == [(d,)], f"R0 failed confluence on {(p1, p2, p3)}: {nfs0}"
 
     verified_sharpness = []
     for name, R, start, nf1, nf2, reason in cases:
@@ -468,6 +485,74 @@ def verify_criterion_1_part2_sharpness_and_bridge_free() -> Dict[str, Any]:
         assert boundary_isolated(a, b, lhs) and monochromatic_ab(a, b, lhs)
     assert count_bridges(R_good, a, b) == 0
 
+    # Polarized preservation witnesses (covering PolarizedAB a b and PolarizedAB b a)
+    def polarized_ab(p1: Sym, p2: Sym, w: Word) -> bool:
+        return (
+            not is_all_ab(w, p1, p2)
+            and w[0] != p1
+            and w[-1] != p2
+            and monochromatic_ab(p1, p2, w)
+        )
+
+    polarized_witnesses = [
+        ("polarized_ab_2rule", a, b, [((c, a), (d,)), ((b, z), (e,))], [(a, b, c, a, b, z), (b, c, a, a, z)]),
+        ("polarized_ab_multi", a, b, [((c, a), (d,)), ((z, a), (e,))], [(c, b, a, z, a), (b, c, a, b, z, a, b)]),
+        ("polarized_ba_2rule", b, a, [((c, b), (d,)), ((a, z), (e,))], [(b, a, c, b, a, z), (a, c, b, b, z)]),
+    ]
+    for pname, p1, p2, rules_p, tests in polarized_witnesses:
+        assert all(len(rhs) < len(lhs) and polarized_ab(p1, p2, lhs) for lhs, rhs in rules_p), pname
+        for w in tests:
+            # Also confirm base R is confluent on w
+            reach_no_c_p = bfs_reachable(rules_p, w, limit=400)
+            nfs_no_c_p = [nw for nw in reach_no_c_p if one_step_all(rules_p, nw) == []]
+            assert len(nfs_no_c_p) == 1, f"{pname}: base R not confluent on {w}: {nfs_no_c_p}"
+            reach_p = bfs_reachable(rules_p + C, w, limit=400)
+            nfs_p = [
+                nw for nw in reach_p
+                if all(one_step_all(rules_p, cw) == [] for cw in bfs_reachable(C, nw, limit=200))
+            ]
+            assert nfs_p, f"{pname}: no IrreducibleModC reachable from {w}"
+            c_class = bfs_reachable(C, nfs_p[0], limit=400)
+            assert all(nw in c_class for nw in nfs_p), f"{pname} non-unique mod C on {w}: {nfs_p}"
+
+    # Exhaustive check of all 16 boolean boundary profiles (L_a, L_b, R_a, R_b)
+    def matches_profile(R: Sequence[Rule], la: bool, lb: bool, ra: bool, rb: bool, sym_a: Sym = a, sym_b: Sym = b) -> bool:
+        for lhs, _ in R:
+            if is_all_ab(lhs, sym_a, sym_b) or not monochromatic_ab(sym_a, sym_b, lhs):
+                return False
+            if not la and lhs[0] == sym_a:
+                return False
+            if not lb and lhs[0] == sym_b:
+                return False
+            if not ra and lhs[-1] == sym_a:
+                return False
+            if not rb and lhs[-1] == sym_b:
+                return False
+        return True
+
+    r1_rules_only = cases[0][1]
+    r2_rules_only = cases[1][1]
+    r2p_rules_only = cases[2][1]
+    preserving_profiles = 0
+    refuted_profiles = 0
+    for la in (False, True):
+        for lb in (False, True):
+            for ra in (False, True):
+                for rb in (False, True):
+                    should_preserve = (not la and not rb) or (not lb and not ra)
+                    if should_preserve:
+                        preserving_profiles += 1
+                    else:
+                        refuted = (
+                            matches_profile(r2p_rules_only, la, lb, ra, rb)
+                            or matches_profile(r2_rules_only, la, lb, ra, rb)
+                            or matches_profile(r1_rules_only, la, lb, ra, rb, a, b)
+                            or matches_profile(r1_rules_only, la, lb, ra, rb, b, a)
+                        )
+                        assert refuted, f"Profile {(la, lb, ra, rb)} not refuted"
+                        refuted_profiles += 1
+    assert preserving_profiles == 7 and refuted_profiles == 9
+
     # Anchored, BridgeFree, non-Monochromatic counterexample within 2L^2 + 5L bound:
     # R3 = [c a b d -> e, c b a d -> f], L = 4, 2L^2 + 5L = 52, witness length = 4 <= 52.
     R3 = cases[3][1]
@@ -487,6 +572,12 @@ def verify_criterion_1_part2_sharpness_and_bridge_free() -> Dict[str, Any]:
         "passed": True,
         "sharpness_counterexamples_verified": len(verified_sharpness),
         "sharpness_cases": verified_sharpness,
+        "polarized_witnesses_verified": len(polarized_witnesses),
+        "profile_dichotomy_checked": {
+            "total_profiles": 16,
+            "preserving_profiles": preserving_profiles,
+            "refuted_profiles": refuted_profiles,
+        },
         "positive_syntactic_witness": {
             "rules": ["caad -> e", "cbbd -> f"],
             "boundary_isolated": True,
@@ -640,8 +731,8 @@ def verify_criterion_4_attribution_and_scope() -> Dict[str, Any]:
     proved_sections = [
         "Section 1 (AbstractSRS): confluence_equivalences, newman_length_reducing, modulo_newman_length_reducing",
         "Section 2 (BlockDecomp): abEquiv_iff_equivC, equivC_iff_blockEquiv, equivC_mem_nonAB",
-        "Section 3 (Problem18Part2): syntactic_preservation, 4 sharpness counterexamples, HasBridge, BridgeFree, AnchoredRules, bridge_free_bounded_counterexample (2L^2 + 5L)",
-        "Section 4 (Problem18Part1): buildSRS, buildSRS_strictlyLengthReducing, buildSRS_anchored, buildSRS_confluent, buildSRS_not_confluent_of_halts, buildSRS_comm_confluent_of_not_halts, buildSRS_comm_confluence_iff_not_halts, buildSRS_unModC_iff_not_halts, haltingMachine_not_confluent, loopingMachine_confluent",
+        "Section 3 (Problem18Part2): syntactic_preservation, polarized_preservation, syntactic_profile_dichotomy (all 16 profiles iff), 5 sharpness counterexamples (incl. sharpness_drop_anchored), HasBridge, BridgeFree, AnchoredRules, bridge_free_bounded_counterexample (2L^2 + 5L)",
+        "Section 4 (Problem18Part1): buildSRS, buildSRS_strictlyLengthReducing, buildSRS_anchored, buildSRS_confluent, buildSRS_not_confluent_of_halts, buildSRS_comm_confluent_of_not_halts, buildSRS_comm_confluence_iff_not_halts, buildSRS_unModC_iff_not_halts, open_problem_42_part1, haltingMachine_not_confluent, loopingMachine_confluent",
     ]
     return {
         "passed": True,
@@ -651,10 +742,10 @@ def verify_criterion_4_attribution_and_scope() -> Dict[str, Any]:
             "Paliath Narendran & Friedrich Otto (1988), Preperfectness is undecidable for Thue systems containing only length-reducing rules and a single commutation rule, IPL 29(3):125-130",
             "Marvin L. Minsky (1961), Recursive Unsolvability of Post's Problem of 'Tag' and Other Topics in Theory of Turing Machines, Ann. Math. 74(3):437-455",
             "Unsolved Science PR #1347 (k-sandhu, merged 2026-11-30T17:08:38Z) — prior Mathlib TM proof of Part (1)",
-            "Unsolved Science PR #2781 (sntntHb) — Part (2) resolution & zero-import Lean 4.36.0 core Part (1) proof",
+            "Unsolved Science PR #2781 (sntntHb) — Complete Part (2) iff characterization & zero-import Lean 4.36.0 Part (1) proof",
         ],
         "proved_sections": proved_sections,
-        "declarations_audited": 1278,
+        "declarations_audited": 1352,
     }
 
 

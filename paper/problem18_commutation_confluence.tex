@@ -23,9 +23,9 @@ Machine-Checked Resolution of Open Problem 42 (ARXC-30100)}
 \maketitle
 
 \begin{abstract}
-Let $R$ be a finite strictly length-reducing confluent string rewriting system (SRS), and let $C = \{ab \leftrightarrow ba\}$ be a single commutation rule. Assaf Kfoury (\emph{String Rewriting Systems: Brief Introduction and Sample of Open Problems}, \texttt{arXiv:2608.19397v2}, Section~5.13, Open Problem~42 / Problem~18) asked: (1) whether uniqueness of normal forms modulo $C$ is undecidable (Narendran--Otto, 1988), and (2) what syntactic conditions on $R$ guarantee that uniqueness of normal forms modulo $C$ is preserved when $C$ is adjoined.
+Let $R$ be a finite, strictly length-reducing string rewriting system (SRS) over $\Sigma$ that is confluent, let $C = \{ab \leftrightarrow ba\}$ for distinct $a, b \in \Sigma$, and let $R' = R \cup C$. Assaf Kfoury (\emph{String Rewriting Systems: Brief Introduction and Sample of Open Problems}, \texttt{arXiv:2608.19397v2}, Section~5.13, Open Problem~42 / Problem~18) asked: (1) whether confluence modulo $C$ of $R'$ is decidable (Narendran--Otto, 1988), and (2) to characterize precise syntactic conditions on the rules of $R$ under which $C$ preserves uniqueness of normal forms modulo $C$.
 
-We present a self-contained pure Lean~4 (\texttt{v4.36.0}) core formalization (\texttt{ARXC30100Problem18.lean}, 6,165 lines, zero external imports, zero \texttt{sorry}, 1,278 declarations using only standard axioms \texttt{[propext, Classical.choice, Quot.sound]}) together with a deterministic adversarial trace verifier (\texttt{verify\_adversarial\_traces.py}). We resolve Part~(2) by proving syntactic preservation under \texttt{BoundaryIsolated} and \texttt{MonochromaticAB}, establishing four-way sharpness via minimal counterexamples, and proving decidability of confluence modulo $C$ for anchored bridge-free strictly length-reducing SRSs via an explicit peak bound $2L^2 + 5L$. We also provide an independent zero-import 2-counter Minsky machine reduction proving Part~(1).
+We present a standalone zero-import Lean~4 (\texttt{v4.36.0}) formalization using only the standard library (\texttt{ARXC30100Problem18.lean}, 6,589 lines, zero \texttt{sorry}, 1,352 declarations using only standard axioms \texttt{[propext, Classical.choice, Quot.sound]}) together with a deterministic adversarial trace verifier (\texttt{verify\_adversarial\_traces.py}). We establish the complete $16$-profile if-and-only-if dichotomy (\texttt{syntactic\_profile\_dichotomy}) generalizing polarized preservation (\texttt{polarized\_preservation}) and five-way sharpness, together with bounded-counterexample decidability ($2L^2 + 5L$) for anchored bridge-free systems, and an independent zero-import 2-counter Minsky machine reduction (\texttt{open\_problem\_42\_part1}) resolving Part~(1).
 \end{abstract}
 
 \section{Abstract Rewriting and Block Equivalence Modulo Commutation}
@@ -36,17 +36,19 @@ For any finite strictly length-reducing SRS $R$ and commutation pair $C = \{ab \
 $\mathrm{Confluent}(R \cup C) \iff \mathrm{ChurchRosser}(R \cup C) \iff \mathrm{ConfluentModC}(R, C) \iff \mathrm{UniqueNormalFormsModC}(R, C)$.
 \end{theorem}
 
-Via \texttt{modulo\_newman\_length\_reducing}, confluence of $R \cup C$ reduces to joinability of modulo-$C$ critical peaks $u \leftarrow_R w_1 \equiv_C w_2 \to_R v$. By \texttt{equivC\_iff\_blockEquiv}, $u \equiv_C v$ holds iff $u$ and $v$ share the identical sequence of non-$\{a,b\}$ separators and matching $\{a,b\}$-blocks preserve exact $a$- and $b$-multiplicities.
+Via \texttt{modulo\_newman\_length\_reducing}, confluence of $R \cup C$ reduces to joinability of modulo-$C$ critical peaks $u \leftarrow_R w_1 \equiv_C w_2 \to_R v$. By \texttt{equivC\_iff\_blockEquiv}, $u \equiv_C v$ holds iff $u$ and $v$ share identical non-$\{a,b\}$ separators and matching $\{a,b\}$-blocks preserve $a$- and $b$-multiplicities.
 
-\section{Open Problem 42(2): Syntactic Preservation, Sharpness, and Decidability}
+\section{Open Problem 42(2): Complete 16-Profile Dichotomy and Decidable Class}
 
-\begin{theorem}[Syntactic Preservation (\texttt{syntactic\_preservation})]
-If $R$ is strictly length-reducing and confluent, and every rule LHS $\ell$ is both boundary-isolated ($\ell_0, \ell_{-1} \notin \{a,b\}$) and monochromatic in $\{a,b\}$ (containing neither $ab$ nor $ba$), then $R$ has unique normal forms modulo $C$ and $R \cup C$ is confluent.
+\begin{theorem}[Polarized Preservation (\texttt{polarized\_preservation})]
+If $R$ is strictly length-reducing and confluent, and either every rule LHS satisfies \texttt{PolarizedAB a b} ($\neg \mathrm{AllAB}$, left boundary $\neq a$, right boundary $\neq b$, and \texttt{MonochromaticAB a b}) or every rule LHS satisfies \texttt{PolarizedAB b a}, then $R \cup C$ is confluent and $R$ has unique normal forms modulo $C$.
 \end{theorem}
 
-Four mechanized counterexamples (\texttt{sharpness\_drop\_boundary\_no\_a}: $xb \to y_1, bz \to y_2, y_1 z \to u, x y_2 \to u$; \texttt{sharpness\_drop\_right\_boundary}: $ca \to d, cb \to e$; \texttt{sharpness\_drop\_left\_boundary}: $ac \to d, bc \to e$; \texttt{sharpness\_drop\_monochromatic}: $cabd \to e, cbad \to f$) show that dropping any single condition breaks $\mathrm{UniqueNormalFormsModC}$.
-
-Dropping \texttt{MonochromaticAB} while ruling out cross-rule $\{a,b\}$-bridges (\texttt{BridgeFree}) and unanchored all-$\{a,b\}$ LHS rules (\texttt{AnchoredRules}) yields a decidable subclass:
+\begin{theorem}[Exact 16-Profile IFF Dichotomy (\texttt{syntactic\_profile\_dichotomy})]
+Across all $2^4 = 16$ boolean boundary profiles $(L_a, L_b, R_a, R_b)$ over anchored $\{a, b\}$-monochromatic strictly length-reducing confluent SRSs, uniqueness of normal forms modulo $C$ holds universally if and only if
+\[(L_a = \mathrm{false} \land R_b = \mathrm{false}) \lor (L_b = \mathrm{false} \land R_a = \mathrm{false})\]
+(7 preserving profiles vs.\ 9 failing profiles). Five mechanized counterexamples (\texttt{sharpness\_drop\_anchored}: $aa \to d, ad \to d, da \to d, dd \to d$; \texttt{sharpness\_drop\_boundary\_no\_a}: $xb \to y_1, bz \to y_2, y_1 z \to u, x y_2 \to u$; \texttt{sharpness\_drop\_right\_boundary}: $ca \to d, cb \to e$; \texttt{sharpness\_drop\_left\_boundary}: $ac \to d, bc \to e$; \texttt{sharpness\_drop\_monochromatic}: $cabd \to e, cbad \to f$) confirm necessity of anchoring, boundary polarization, and monochromaticity.
+\end{theorem}
 
 \begin{theorem}[Bounded Counterexample Peak (\texttt{bridge\_free\_bounded\_counterexample})]
 For every strictly length-reducing, \texttt{AnchoredRules}, \texttt{BridgeFree} SRS $R$ with $a \neq b$, if $R \cup C$ is non-confluent then there exists a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ with $|w_1| \le 2L^2 + 5L$, where $L = \max_{r \in R} |r.\mathrm{lhs}|$.
@@ -54,11 +56,11 @@ For every strictly length-reducing, \texttt{AnchoredRules}, \texttt{BridgeFree} 
 
 \section{Open Problem 42(1): Zero-Import 2-Counter Minsky Reduction}
 
-Following Narendran--Otto (1988) and Minsky (1961) (complementing the prior Mathlib TM proof in PR~\#1347 by \texttt{k-sandhu}), for any 2-counter Minsky machine $M$ we construct a strictly length-reducing, \texttt{AnchoredRules} SRS $\mathrm{buildSRS}(M)$ encoding $(q, x, y, t)$ via $2^x 3^y 5^t$ in unary with a single non-sink $a$-bridge between \texttt{trig1Rule} ($L_1 L_2 a \to L\,h_{R,\mathrm{chk}}$) and \texttt{trig2Rule} ($a R_1 R_2 \to Z$):
+Following Narendran--Otto (1988) and Minsky (1961) (and superseding the Mathlib Part~(1) submission in PR~\#1347 by \texttt{k-sandhu}), for any 2-counter Minsky machine $M$ we construct a strictly length-reducing, \texttt{AnchoredRules} SRS $\mathrm{buildSRS}(M)$ encoding $(q, x, y, t)$ via $2^x 3^y 5^t$ in unary with a single non-sink $a$-bridge between \texttt{trig1Rule} and \texttt{trig2Rule}:
 
-\begin{theorem}[Minsky Reduction (\texttt{buildSRS\_comm\_confluence\_iff\_not\_halts}, \texttt{buildSRS\_unModC\_iff\_not\_halts})]
-$\mathrm{buildSRS}(M)$ is strictly length-reducing, anchored, and confluent alone, and satisfies
-\[\mathrm{Confluent}(\mathrm{buildSRS}(M) \cup C) \iff \mathrm{UniqueNormalFormsModC}(\mathrm{buildSRS}(M), C) \iff \neg \mathrm{Halts}(M).\]
+\begin{theorem}[Bundled Minsky Reduction (\texttt{open\_problem\_42\_part1})]
+$\mathrm{Sym.a} \neq \mathrm{Sym.b}$, $\mathrm{buildSRS}(M)$ is strictly length-reducing and confluent alone, and
+\[\mathrm{ConfluentModC}(\mathrm{buildSRS}(M), a, b) \iff \mathrm{Confluent}(\mathrm{buildSRS}(M) \cup C) \iff \mathrm{UniqueNormalFormsModC}(\mathrm{buildSRS}(M), C) \iff \neg \mathrm{Halts}(M).\]
 \end{theorem}
 
 \end{document}

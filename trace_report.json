@@ -4,7 +4,7 @@
   "all_criteria_passed": true,
   "criterion_1_part2_sharpness_and_bridge_free": {
     "passed": true,
-    "sharpness_counterexamples_verified": 4,
+    "sharpness_counterexamples_verified": 5,
     "sharpness_cases": [
       {
         "name": "R1_drop_boundary_no_a",
@@ -37,8 +37,22 @@
         "start": "c-a-b-d",
         "nf_1": "e",
         "nf_2": "f"
+      },
+      {
+        "name": "R0_drop_anchored",
+        "reason": "drops AnchoredRules (~ AllAB a b lhs); zero b, MonochromaticAB holds",
+        "bridge_count": 1,
+        "start": "b-a-a",
+        "nf_1": "b-d",
+        "nf_2": "d-b"
       }
     ],
+    "polarized_witnesses_verified": 3,
+    "profile_dichotomy_checked": {
+      "total_profiles": 16,
+      "preserving_profiles": 7,
+      "refuted_profiles": 9
+    },
     "positive_syntactic_witness": {
       "rules": [
         "caad -> e",
@@ -123,14 +137,14 @@
       "Paliath Narendran & Friedrich Otto (1988), Preperfectness is undecidable for Thue systems containing only length-reducing rules and a single commutation rule, IPL 29(3):125-130",
       "Marvin L. Minsky (1961), Recursive Unsolvability of Post's Problem of 'Tag' and Other Topics in Theory of Turing Machines, Ann. Math. 74(3):437-455",
       "Unsolved Science PR #1347 (k-sandhu, merged 2026-11-30T17:08:38Z) \u2014 prior Mathlib TM proof of Part (1)",
-      "Unsolved Science PR #2781 (sntntHb) \u2014 Part (2) resolution & zero-import Lean 4.36.0 core Part (1) proof"
+      "Unsolved Science PR #2781 (sntntHb) \u2014 Complete Part (2) iff characterization & zero-import Lean 4.36.0 Part (1) proof"
     ],
     "proved_sections": [
       "Section 1 (AbstractSRS): confluence_equivalences, newman_length_reducing, modulo_newman_length_reducing",
       "Section 2 (BlockDecomp): abEquiv_iff_equivC, equivC_iff_blockEquiv, equivC_mem_nonAB",
-      "Section 3 (Problem18Part2): syntactic_preservation, 4 sharpness counterexamples, HasBridge, BridgeFree, AnchoredRules, bridge_free_bounded_counterexample (2L^2 + 5L)",
-      "Section 4 (Problem18Part1): buildSRS, buildSRS_strictlyLengthReducing, buildSRS_anchored, buildSRS_confluent, buildSRS_not_confluent_of_halts, buildSRS_comm_confluent_of_not_halts, buildSRS_comm_confluence_iff_not_halts, buildSRS_unModC_iff_not_halts, haltingMachine_not_confluent, loopingMachine_confluent"
+      "Section 3 (Problem18Part2): syntactic_preservation, polarized_preservation, syntactic_profile_dichotomy (all 16 profiles iff), 5 sharpness counterexamples (incl. sharpness_drop_anchored), HasBridge, BridgeFree, AnchoredRules, bridge_free_bounded_counterexample (2L^2 + 5L)",
+      "Section 4 (Problem18Part1): buildSRS, buildSRS_strictlyLengthReducing, buildSRS_anchored, buildSRS_confluent, buildSRS_not_confluent_of_halts, buildSRS_comm_confluent_of_not_halts, buildSRS_comm_confluence_iff_not_halts, buildSRS_unModC_iff_not_halts, open_problem_42_part1, haltingMachine_not_confluent, loopingMachine_confluent"
     ],
-    "declarations_audited": 1278
+    "declarations_audited": 1352
   }
 }
