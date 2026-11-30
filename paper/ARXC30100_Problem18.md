@@ -7,6 +7,7 @@
   > 2. Characterize precise syntactic conditions on the rules of $R$ under which the introduction of the single commutation rule $a\,b \leftrightarrow b\,a$ preserves the uniqueness of normal forms modulo $C$.
 - **Standalone Archive & CI**:
   - GitHub Repository (`Verify Lean 4 Proof & Adversarial Traces`): [`sntntHb/arxc-30100-srs-commutation-confluence`](https://github.com/sntntHb/arxc-30100-srs-commutation-confluence)
+  - Zenodo Version DOI (`v2.0.0`): [`10.5281/zenodo.24697230`](https://doi.org/10.5281/zenodo.24697230)
   - Zenodo Concept DOI (all versions): [`10.5281/zenodo.24695022`](https://doi.org/10.5281/zenodo.24695022)
 - **Background & Attribution**:
   - Paliath Narendran & Friedrich Otto (1988), *"Preperfectness is undecidable for Thue systems containing only length-reducing rules and a single commutation rule"*, *Information Processing Letters* 29(3):125–130.
