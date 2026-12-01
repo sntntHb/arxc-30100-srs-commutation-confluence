@@ -562,11 +562,44 @@ def verify_criterion_1_part2_sharpness_and_bridge_free() -> Dict[str, Any]:
     bound_r3 = 2 * L_r3 * L_r3 + 5 * L_r3
     assert len((c, a, b, d)) <= bound_r3
 
-    # Motivation for AnchoredRules: R_unanchored = [a b -> c, a a b -> d] is BridgeFree (all-AB LHS rules
-    # are unanchored), showing why AnchoredRules is essential for bounding modulo-C peaks.
+    # Motivation for AnchoredRules and SafeUnanchoredRules:
+    # R_unanchored = [a b -> c, a a b -> d] violates SafeUnanchoredRules (AllAB lhs, non-AB rhs),
+    # whereas R_safe_unanchored = [a a -> a, b b -> b, c a b d -> e, c b a d -> f] satisfies
+    # SafeUnanchoredRules + BridgeFree (0 bridges) with a bounded non-joinable peak <= 2L^2 + 5L.
     R_unanchored = [((a, b), (c,)), ((a, a, b), (d,))]
     assert count_bridges(R_unanchored, a, b) == 0
-    assert any(is_all_ab(lhs, a, b) for lhs, _ in R_unanchored)
+    assert any(is_all_ab(lhs, a, b) and not is_all_ab(rhs, a, b) for lhs, rhs in R_unanchored)
+
+    R_safe_unanc = [((a, a), (a,)), ((b, b), (b,)), ((c, a, b, d), (e,)), ((c, b, a, d), (f,))]
+    assert all(len(rhs) < len(lhs) for lhs, rhs in R_safe_unanc)
+    assert all((not is_all_ab(lhs, a, b)) or is_all_ab(rhs, a, b) for lhs, rhs in R_safe_unanc)
+    assert count_bridges(R_safe_unanc, a, b) == 0
+    L_safe = max(len(lhs) for lhs, _ in R_safe_unanc)
+    bound_safe = 2 * L_safe * L_safe + 5 * L_safe
+    reach_safe_c = bfs_reachable(R_safe_unanc + C, (c, a, b, d))
+    assert (e,) in reach_safe_c and (f,) in reach_safe_c
+    assert one_step_all(R_safe_unanc + C, (e,)) == [] and one_step_all(R_safe_unanc + C, (f,)) == []
+    assert len((c, a, b, d)) <= bound_safe
+
+    # CClosedPolarizedAB non-monochromatic witness R_sym = [c a b d -> a b, c b a d -> b a]:
+    # drops MonochromaticAB yet preserves confluence mod C and UniqueNormalFormsModC.
+    R_sym = [((c, a, b, d), (a, b)), ((c, b, a, d), (b, a))]
+    assert all(len(rhs) < len(lhs) for lhs, rhs in R_sym)
+    assert any(not monochromatic_ab(a, b, lhs) for lhs, _ in R_sym)
+    for lhs, _ in R_sym:
+        assert not is_all_ab(lhs, a, b) and lhs[0] not in (a, b) and lhs[-1] not in (a, b)
+    for w_sym in ((c, a, b, d), (c, b, a, d), (b, c, b, a, d, a), (a, b, c, b, a, d, b)):
+        reach_no_c_sym = bfs_reachable(R_sym, w_sym, limit=400)
+        nfs_no_c_sym = [nw for nw in reach_no_c_sym if one_step_all(R_sym, nw) == []]
+        assert len(nfs_no_c_sym) == 1, f"R_sym failed base confluence on {w_sym}: {nfs_no_c_sym}"
+        reach_sym_c = bfs_reachable(R_sym + C, w_sym, limit=400)
+        nfs_sym_c = [
+            nw for nw in reach_sym_c
+            if all(one_step_all(R_sym, cw) == [] for cw in bfs_reachable(C, nw, limit=200))
+        ]
+        assert nfs_sym_c, f"R_sym: no IrreducibleModC from {w_sym}"
+        c_class_sym = bfs_reachable(C, nfs_sym_c[0], limit=400)
+        assert all(nw in c_class_sym for nw in nfs_sym_c), f"R_sym non-unique mod C on {w_sym}"
 
     return {
         "passed": True,
@@ -584,11 +617,19 @@ def verify_criterion_1_part2_sharpness_and_bridge_free() -> Dict[str, Any]:
             "monochromatic_ab": True,
             "bridge_count": 0,
         },
+        "c_closed_nonmono_witness": {
+            "rules": ["cabd -> ab", "cbad -> ba"],
+            "monochromatic_ab": False,
+            "c_closed_polarized": True,
+            "unique_nf_mod_c_verified": True,
+        },
         "bridge_free_bounded_peak": {
             "example": "R3_drop_monochromatic",
             "L": L_r3,
             "peak_bound_2L2_plus_5L": bound_r3,
             "witness_len": len((c, a, b, d)),
+            "safe_unanchored_example": "R_safe_unanc (aa->a, bb->b, cabd->e, cbad->f)",
+            "safe_unanchored_peak_bound": bound_safe,
             "anchored_rules_motivation_verified": True,
         },
     }
@@ -731,7 +772,7 @@ def verify_criterion_4_attribution_and_scope() -> Dict[str, Any]:
     proved_sections = [
         "Section 1 (AbstractSRS): confluence_equivalences, newman_length_reducing, modulo_newman_length_reducing",
         "Section 2 (BlockDecomp): abEquiv_iff_equivC, equivC_iff_blockEquiv, equivC_mem_nonAB",
-        "Section 3 (Problem18Part2): syntactic_preservation, polarized_preservation, syntactic_profile_dichotomy (all 16 profiles iff), 5 sharpness counterexamples (incl. sharpness_drop_anchored), HasBridge, BridgeFree, AnchoredRules, bridge_free_bounded_counterexample (2L^2 + 5L)",
+        "Section 3 (Problem18Part2): syntactic_preservation, polarized_preservation, syntactic_profile_dichotomy (all 16 profiles iff), CClosedPolarizedAB, cClosed_polarized_preservation, cClosed_nonmono_example (R_sym), 5 sharpness counterexamples (incl. sharpness_drop_anchored), HasBridge, BridgeFree, SafeUnanchoredRules, bridge_free_safe_unanchored_bounded_counterexample (2L^2 + 5L), bridge_free_bounded_counterexample",
         "Section 4 (Problem18Part1): buildSRS, buildSRS_strictlyLengthReducing, buildSRS_anchored, buildSRS_confluent, buildSRS_not_confluent_of_halts, buildSRS_comm_confluent_of_not_halts, buildSRS_comm_confluence_iff_not_halts, buildSRS_unModC_iff_not_halts, open_problem_42_part1, haltingMachine_not_confluent, loopingMachine_confluent",
     ]
     return {
@@ -742,10 +783,10 @@ def verify_criterion_4_attribution_and_scope() -> Dict[str, Any]:
             "Paliath Narendran & Friedrich Otto (1988), Preperfectness is undecidable for Thue systems containing only length-reducing rules and a single commutation rule, IPL 29(3):125-130",
             "Marvin L. Minsky (1961), Recursive Unsolvability of Post's Problem of 'Tag' and Other Topics in Theory of Turing Machines, Ann. Math. 74(3):437-455",
             "Unsolved Science PR #1347 (k-sandhu, merged 2026-11-30T17:08:38Z) — prior Mathlib TM proof of Part (1)",
-            "Unsolved Science PR #2781 (sntntHb) — Complete Part (2) iff characterization & zero-import Lean 4.36.0 Part (1) proof",
+            "Unsolved Science PR #2781 (sntntHb) — Complete Part (2) iff characterization, C-closed & safe-unanchored extensions, and zero-import Lean 4.36.0 Part (1) proof",
         ],
         "proved_sections": proved_sections,
-        "declarations_audited": 1352,
+        "declarations_audited": 1373,
     }
 
 

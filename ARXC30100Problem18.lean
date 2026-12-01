@@ -1838,16 +1838,20 @@ theorem step_reverse_iff {α : Type} {R : SRS α} {u v : List α} :
 def AnchoredRules {α : Type} (R : SRS α) (a b : α) : Prop :=
   ∀ r ∈ R, ¬ AllAB a b r.lhs
 
+/-- Every rule in `R` either contains a non-`{a, b}` anchor letter on its LHS,
+or its RHS is also purely over `{a, b}` (allowing safe commutative-submonoid rules). -/
+def SafeUnanchoredRules {α : Type} (R : SRS α) (a b : α) : Prop :=
+  ∀ r ∈ R, AllAB a b r.lhs → AllAB a b r.rhs
+
+theorem anchoredRules_safe {α : Type} {R : SRS α} {a b : α} (hAnc : AnchoredRules R a b) :
+    SafeUnanchoredRules R a b :=
+  fun r hr hAll => False.elim (hAnc r hr hAll)
+
 theorem outer_left_extract {α : Type} [DecidableEq α] (a b : α) (hab : a ≠ b)
-    (R : SRS α) (hAnc : AnchoredRules R a b) (q t : List α) (rl : Rule α) (hrl : rl ∈ R) :
+    (R : SRS α) (hSafe : SafeUnanchoredRules R a b) (q t : List α) (rl : Rule α) (hrl : rl ∈ R) :
     ∃ u0, AllAB a b u0 ∧ u0.length ≤ rl.lhs.length ∧
       (∀ x, (x = a ∨ x = b) → (splitBlocksAux a b (q ++ rl.lhs ++ t)).1.count x > u0.count x →
         ∃ w' u', Step R w' u' ∧ EquivC a b (q ++ rl.lhs ++ t) (x :: w') ∧ EquivC a b (q ++ rl.rhs ++ t) (x :: u')) := by
-  have hrl_nab : 0 < nonABCount a b rl.lhs := by
-    apply Classical.byContradiction
-    intro hle
-    have h0 : nonABCount a b rl.lhs = 0 := Nat.eq_zero_of_not_pos hle
-    exact hAnc rl hrl (allAB_of_nonABCount_zero h0)
   by_cases hq : 0 < nonABCount a b q
   · rcases split_first_nonAB hq with ⟨pre, c, post, hpre, hc, hqeq⟩
     have hsp : (splitBlocksAux a b (q ++ rl.lhs ++ t)).1 = pre := by
@@ -1869,46 +1873,134 @@ theorem outer_left_extract {α : Type} [DecidableEq α] (a b : α) (hab : a ≠ 
       simpa [List.append_assoc] using equivC_append_right ([c] ++ post ++ rl.rhs ++ t) hremC
   · have hq0 : nonABCount a b q = 0 := Nat.eq_zero_of_not_pos hq
     have hqAB : AllAB a b q := allAB_of_nonABCount_zero hq0
-    rcases split_first_nonAB hrl_nab with ⟨u0, c, r_suf, hu0, hc, hrleq⟩
-    have hu0_len : u0.length ≤ rl.lhs.length := by
-      rw [hrleq]; simp [List.length_append]
-    have hsp : (splitBlocksAux a b (q ++ rl.lhs ++ t)).1 = q ++ u0 := by
-      have h1 : q ++ rl.lhs ++ t = (q ++ u0) ++ c :: (r_suf ++ t) := by
-        rw [hrleq]; simp [List.append_assoc]
-      have hqu0 : AllAB a b (q ++ u0) := fun z hz => by
-        rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqAB z hz; exact hu0 z hz
-      rw [h1, splitBlocksAux_append_sep a b (q ++ u0) c hc, splitBlocksAux_allAB_eq a b (q ++ u0) hqu0]
-    refine ⟨u0, hu0, hu0_len, ?_⟩
-    intro x hx hgt
-    rw [hsp, count_append_eq] at hgt
-    have hqx : 0 < q.count x := by omega
-    have h1x : AllAB a b [x] := fun z hz => by simp at hz; subst hz; exact hx
-    have hcnt : [x].count a ≤ q.count a ∧ [x].count b ≤ q.count b := by
-      cases hx with
-      | inl hxa =>
-        subst hxa
-        have h1 : [x].count x = 1 := by simp
-        have h2 : [x].count b = 0 := by simp [hab]
-        rw [h1, h2]; omega
-      | inr hxb =>
-        subst hxb
-        have h1 : [x].count a = 0 := by simp [Ne.symm hab]
-        have h2 : [x].count x = 1 := by simp
-        rw [h1, h2]; omega
-    rcases ab_split_of_counts_le a b hab [x] q h1x hqAB hcnt.1 hcnt.2 with ⟨rem, _, hremC, _⟩
-    refine ⟨rem ++ rl.lhs ++ t, rem ++ rl.rhs ++ t, Step.mk rem t rl hrl, ?_, ?_⟩
-    · simpa [List.append_assoc] using equivC_append_right (rl.lhs ++ t) hremC
-    · simpa [List.append_assoc] using equivC_append_right (rl.rhs ++ t) hremC
+    by_cases hrl_nab : 0 < nonABCount a b rl.lhs
+    · rcases split_first_nonAB hrl_nab with ⟨u0, c, r_suf, hu0, hc, hrleq⟩
+      have hu0_len : u0.length ≤ rl.lhs.length := by
+        rw [hrleq]; simp [List.length_append]
+      have hsp : (splitBlocksAux a b (q ++ rl.lhs ++ t)).1 = q ++ u0 := by
+        have h1 : q ++ rl.lhs ++ t = (q ++ u0) ++ c :: (r_suf ++ t) := by
+          rw [hrleq]; simp [List.append_assoc]
+        have hqu0 : AllAB a b (q ++ u0) := fun z hz => by
+          rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqAB z hz; exact hu0 z hz
+        rw [h1, splitBlocksAux_append_sep a b (q ++ u0) c hc, splitBlocksAux_allAB_eq a b (q ++ u0) hqu0]
+      refine ⟨u0, hu0, hu0_len, ?_⟩
+      intro x hx hgt
+      rw [hsp, count_append_eq] at hgt
+      have hqx : 0 < q.count x := by omega
+      have h1x : AllAB a b [x] := fun z hz => by simp at hz; subst hz; exact hx
+      have hcnt : [x].count a ≤ q.count a ∧ [x].count b ≤ q.count b := by
+        cases hx with
+        | inl hxa =>
+          subst hxa
+          have h1 : [x].count x = 1 := by simp
+          have h2 : [x].count b = 0 := by simp [hab]
+          rw [h1, h2]; omega
+        | inr hxb =>
+          subst hxb
+          have h1 : [x].count a = 0 := by simp [Ne.symm hab]
+          have h2 : [x].count x = 1 := by simp
+          rw [h1, h2]; omega
+      rcases ab_split_of_counts_le a b hab [x] q h1x hqAB hcnt.1 hcnt.2 with ⟨rem, _, hremC, _⟩
+      refine ⟨rem ++ rl.lhs ++ t, rem ++ rl.rhs ++ t, Step.mk rem t rl hrl, ?_, ?_⟩
+      · simpa [List.append_assoc] using equivC_append_right (rl.lhs ++ t) hremC
+      · simpa [List.append_assoc] using equivC_append_right (rl.rhs ++ t) hremC
+    · have hrl_0 : nonABCount a b rl.lhs = 0 := Nat.eq_zero_of_not_pos hrl_nab
+      have hrl_AB : AllAB a b rl.lhs := allAB_of_nonABCount_zero hrl_0
+      have hrhs_AB : AllAB a b rl.rhs := hSafe rl hrl hrl_AB
+      have hqrl_AB : AllAB a b (q ++ rl.lhs) := fun z hz => by
+        rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqAB z hz; exact hrl_AB z hz
+      have hsplit_t : ∃ t0 t_tail, AllAB a b t0 ∧ t = t0 ++ t_tail ∧
+          (splitBlocksAux a b (q ++ rl.lhs ++ t)).1 = q ++ rl.lhs ++ t0 := by
+        by_cases ht : 0 < nonABCount a b t
+        · rcases split_first_nonAB ht with ⟨t0, ct, tpost, ht0, hct, hteq⟩
+          refine ⟨t0, ct :: tpost, ht0, by simpa [List.append_assoc] using hteq, ?_⟩
+          have h1 : q ++ rl.lhs ++ t = (q ++ rl.lhs ++ t0) ++ ct :: tpost := by
+            rw [hteq]; simp [List.append_assoc]
+          have hall : AllAB a b (q ++ rl.lhs ++ t0) := fun z hz => by
+            rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqrl_AB z hz; exact ht0 z hz
+          rw [h1, splitBlocksAux_append_sep a b (q ++ rl.lhs ++ t0) ct hct,
+              splitBlocksAux_allAB_eq a b (q ++ rl.lhs ++ t0) hall]
+        · have htAB : AllAB a b t := allAB_of_nonABCount_zero (Nat.eq_zero_of_not_pos ht)
+          refine ⟨t, [], htAB, (List.append_nil t).symm, ?_⟩
+          have hall : AllAB a b (q ++ rl.lhs ++ t) := fun z hz => by
+            rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqrl_AB z hz; exact htAB z hz
+          exact congrArg Prod.fst (splitBlocksAux_allAB_eq a b (q ++ rl.lhs ++ t) hall)
+      rcases hsplit_t with ⟨t0, t_tail, ht0_AB, ht_eq, hsp⟩
+      refine ⟨rl.lhs, hrl_AB, Nat.le_refl _, ?_⟩
+      intro x hx hgt
+      rw [hsp, count_append_eq, count_append_eq] at hgt
+      have h1x : AllAB a b [x] := fun z hz => by simp at hz; subst hz; exact hx
+      by_cases hqx_pos : 0 < q.count x
+      · have hcnt : [x].count a ≤ q.count a ∧ [x].count b ≤ q.count b := by
+          cases hx with
+          | inl hxa =>
+            subst hxa
+            have h1 : [x].count x = 1 := by simp
+            have h2 : [x].count b = 0 := by simp [hab]
+            rw [h1, h2]; omega
+          | inr hxb =>
+            subst hxb
+            have h1 : [x].count a = 0 := by simp [Ne.symm hab]
+            have h2 : [x].count x = 1 := by simp
+            rw [h1, h2]; omega
+        rcases ab_split_of_counts_le a b hab [x] q h1x hqAB hcnt.1 hcnt.2 with ⟨rem, _, hremC, _⟩
+        refine ⟨rem ++ rl.lhs ++ t, rem ++ rl.rhs ++ t, Step.mk rem t rl hrl, ?_, ?_⟩
+        · simpa [List.append_assoc] using equivC_append_right (rl.lhs ++ t) hremC
+        · simpa [List.append_assoc] using equivC_append_right (rl.rhs ++ t) hremC
+      · have ht0x_pos : 0 < t0.count x := by omega
+        have hcnt : [x].count a ≤ t0.count a ∧ [x].count b ≤ t0.count b := by
+          cases hx with
+          | inl hxa =>
+            subst hxa
+            have h1 : [x].count x = 1 := by simp
+            have h2 : [x].count b = 0 := by simp [hab]
+            rw [h1, h2]; omega
+          | inr hxb =>
+            subst hxb
+            have h1 : [x].count a = 0 := by simp [Ne.symm hab]
+            have h2 : [x].count x = 1 := by simp
+            rw [h1, h2]; omega
+        rcases ab_split_of_counts_le a b hab [x] t0 h1x ht0_AB hcnt.1 hcnt.2 with ⟨rem, _, hremC_front, _⟩
+        have hqrl_rhs_AB : AllAB a b (q ++ rl.rhs) := fun z hz => by
+          rw [List.mem_append] at hz; rcases hz with hz | hz; exact hqAB z hz; exact hrhs_AB z hz
+        have comm_left : ∀ {pre : List α}, AllAB a b pre → EquivC a b (pre ++ [x]) ([x] ++ pre) := by
+          intro pre hpre_AB
+          have h1 : AllAB a b (pre ++ [x]) := fun z hz => by
+            rw [List.mem_append] at hz; rcases hz with hz | hz; exact hpre_AB z hz; exact h1x z hz
+          have h2 : AllAB a b ([x] ++ pre) := fun z hz => by
+            rw [List.mem_append] at hz; rcases hz with hz | hz; exact h1x z hz; exact hpre_AB z hz
+          exact (abEquiv_iff_equivC a b hab _ _ h1 h2).mp
+            ⟨h1, h2, by rw [count_append_eq, count_append_eq, Nat.add_comm],
+                     by rw [count_append_eq, count_append_eq, Nat.add_comm]⟩
+        refine ⟨q ++ rl.lhs ++ rem ++ t_tail, q ++ rl.rhs ++ rem ++ t_tail,
+          by simpa [List.append_assoc] using Step.mk q (rem ++ t_tail) rl hrl, ?_, ?_⟩
+        · have hstep1 : EquivC a b (q ++ rl.lhs ++ t) ((q ++ rl.lhs ++ [x]) ++ (rem ++ t_tail)) := by
+            rw [ht_eq]
+            simpa [List.append_assoc] using
+              equivC_append_left (q ++ rl.lhs) (equivC_append_right t_tail hremC_front)
+          have hstep2 : EquivC a b ((q ++ rl.lhs ++ [x]) ++ (rem ++ t_tail))
+              (x :: (q ++ rl.lhs ++ rem ++ t_tail)) := by
+            simpa [List.append_assoc] using equivC_append_right (rem ++ t_tail) (comm_left hqrl_AB)
+          exact equivC_trans hstep1 hstep2
+        · have hstep1 : EquivC a b (q ++ rl.rhs ++ t) ((q ++ rl.rhs ++ [x]) ++ (rem ++ t_tail)) := by
+            rw [ht_eq]
+            simpa [List.append_assoc] using
+              equivC_append_left (q ++ rl.rhs) (equivC_append_right t_tail hremC_front)
+          have hstep2 : EquivC a b ((q ++ rl.rhs ++ [x]) ++ (rem ++ t_tail))
+              (x :: (q ++ rl.rhs ++ rem ++ t_tail)) := by
+            simpa [List.append_assoc] using equivC_append_right (rem ++ t_tail) (comm_left hqrl_rhs_AB)
+          exact equivC_trans hstep1 hstep2
 
-/-- **Open Problem 42(2) — Bridge-Free Bounded-Counterexample Theorem**:
-For any strictly length-reducing, anchored, bridge-free SRS `R` with `a ≠ b`, if
-`R ∪ {ab ↔ ba}` is non-confluent, then there exists a non-joinable modulo-`C` peak
-`(w1, w2, u, v)` of total length at most `2 * L^2 + 5 * L`, where `L = maxLhsLen R`.
-Consequently, confluence modulo `{ab ↔ ba}` (and uniqueness of normal forms modulo `C`)
-is decidable for all anchored bridge-free strictly length-reducing SRSs. -/
-theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS α}
+/-- **Open Problem 42(2) — Safe-Unanchored Bridge-Free Bounded-Counterexample Theorem**:
+For any strictly length-reducing, safe-unanchored (`AllAB a b r.lhs → AllAB a b r.rhs`),
+bridge-free SRS `R` with `a ≠ b`, if `R ∪ {ab ↔ ba}` is non-confluent, then there exists a
+non-joinable modulo-`C` peak `(w1, w2, u, v)` of total length at most `2 * L^2 + 5 * L`,
+where `L = maxLhsLen R`. Consequently, confluence modulo `{ab ↔ ba}` (and uniqueness of
+normal forms modulo `C`) is decidable for all safe-unanchored bridge-free strictly
+length-reducing SRSs, including systems with commutative-submonoid rules over `{a, b}`. -/
+theorem bridge_free_safe_unanchored_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS α}
     (hSLR : StrictlyLengthReducing R) (a b : α) (hab : a ≠ b)
-    (hAnc : AnchoredRules R a b) (hBF : BridgeFree R a b)
+    (hSafe : SafeUnanchoredRules R a b) (hBF : BridgeFree R a b)
     (hNC : ¬ Confluent (R ++ commRules a b)) :
     ∃ w1 w2 u v, Step R w1 u ∧ EquivC a b w1 w2 ∧ Step R w2 v ∧
       ¬ Joinable (R ++ commRules a b) u v ∧
@@ -2203,8 +2295,8 @@ theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS
         · omega
       -- 4a. Left outer block bound: |B0| ≤ 2 * maxLhsLen R
       have hb0_le : (splitBlocksAux a b (p1 ++ r1.lhs ++ s1)).1.length ≤ 2 * maxLhsLen R := by
-        rcases outer_left_extract a b hab R hAnc p1 s1 r1 hr1 with ⟨u1, hu1, hu1_len, hpeel1⟩
-        rcases outer_left_extract a b hab R hAnc p2 s2 r2 hr2 with ⟨u2, hu2, hu2_len, hpeel2⟩
+        rcases outer_left_extract a b hab R hSafe p1 s1 r1 hr1 with ⟨u1, hu1, hu1_len, hpeel1⟩
+        rcases outer_left_extract a b hab R hSafe p2 s2 r2 hr2 with ⟨u2, hu2, hu2_len, hpeel2⟩
         let B0 := (splitBlocksAux a b (p1 ++ r1.lhs ++ s1)).1
         let B0' := (splitBlocksAux a b (p2 ++ r2.lhs ++ s2)).1
         have hB0_eq : ABEquiv a b B0 B0' := ((equivC_iff_blockEquiv a b hab _ _).mp hC).1
@@ -2253,12 +2345,12 @@ theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS
         subst hblk_eq
         let revRule := fun (r : Rule α) => ({ lhs := r.lhs.reverse, rhs := r.rhs.reverse } : Rule α)
         let R_rev := R.map revRule
-        have hAnc_rev : AnchoredRules R_rev a b := by
+        have hSafe_rev : SafeUnanchoredRules R_rev a b := by
           intro r' hr' hAB
           rcases List.mem_map.mp hr' with ⟨r, hr, rfl⟩
-          apply hAnc r hr
+          have hr_rhs : AllAB a b r.rhs := hSafe r hr (fun z hz => hAB z (by simp [revRule, hz]))
           intro z hz
-          exact hAB z (by simp [revRule, hz])
+          exact hr_rhs z (by simpa [revRule] using hz)
         have hr1_rev : revRule r1 ∈ R_rev := List.mem_map.mpr ⟨r1, hr1, rfl⟩
         have hr2_rev : revRule r2 ∈ R_rev := List.mem_map.mpr ⟨r2, hr2, rfl⟩
         have hw1_rev : (p1 ++ r1.lhs ++ s1).reverse = s1.reverse ++ (revRule r1).lhs ++ p1.reverse := by
@@ -2280,9 +2372,9 @@ theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS
           have hblk_rev : AllAB a b blk.reverse := fun z hz => hsuf z (by simpa using hz)
           rw [h1, splitBlocksAux_append_sep a b blk.reverse c' hc' pre.reverse]
           exact congrArg Prod.fst (splitBlocksAux_allAB_eq a b blk.reverse hblk_rev)
-        rcases outer_left_extract a b hab R_rev hAnc_rev s1.reverse p1.reverse (revRule r1) hr1_rev with
+        rcases outer_left_extract a b hab R_rev hSafe_rev s1.reverse p1.reverse (revRule r1) hr1_rev with
           ⟨u1, hu1, hu1_len, hpeel1⟩
-        rcases outer_left_extract a b hab R_rev hAnc_rev s2.reverse p2.reverse (revRule r2) hr2_rev with
+        rcases outer_left_extract a b hab R_rev hSafe_rev s2.reverse p2.reverse (revRule r2) hr2_rev with
           ⟨u2, hu2, hu2_len, hpeel2⟩
         let B0r := (splitBlocksAux a b (s1.reverse ++ (revRule r1).lhs ++ p1.reverse)).1
         let B0r' := (splitBlocksAux a b (s2.reverse ++ (revRule r2).lhs ++ p2.reverse)).1
@@ -2703,6 +2795,17 @@ theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS
       refine ⟨p1 ++ r1.lhs ++ s1, p2 ++ r2.lhs ++ s2, p1 ++ r1.rhs ++ s1, p2 ++ r2.rhs ++ s2,
         Step.mk p1 s1 r1 hr1, hC, Step.mk p2 s2 r2 hr2, hnj, ?_⟩
       exact equivC_blocks_bound_sum a b (maxLhsLen R) (p1 ++ r1.lhs ++ s1) hN_le hb0_le hlast_le hmid_le
+
+/-- Anchored specialization of `bridge_free_safe_unanchored_bounded_counterexample`. -/
+theorem bridge_free_bounded_counterexample {α : Type} [DecidableEq α] {R : SRS α}
+    (hSLR : StrictlyLengthReducing R) (a b : α) (hab : a ≠ b)
+    (hAnc : AnchoredRules R a b) (hBF : BridgeFree R a b)
+    (hNC : ¬ Confluent (R ++ commRules a b)) :
+    ∃ w1 w2 u v, Step R w1 u ∧ EquivC a b w1 w2 ∧ Step R w2 v ∧
+      ¬ Joinable (R ++ commRules a b) u v ∧
+      w1.length ≤ 2 * maxLhsLen R * maxLhsLen R + 5 * maxLhsLen R :=
+  bridge_free_safe_unanchored_bounded_counterexample hSLR a b hab
+    (anchoredRules_safe hAnc) hBF hNC
 
 /-! ### Complete 16-Profile Syntactic Characterization (Open Problem 42(2)) -/
 
@@ -3503,6 +3606,418 @@ theorem syntactic_profile_dichotomy (L_a L_b R_a R_b : Bool) :
       have h1' : ¬ AllAB b a r.lhs := fun h => h1 (fun x hx => (h x hx).symm)
       have h2' : MonochromaticAB b a r.lhs := ⟨h2.2, h2.1⟩
       exact ⟨h1', h4 rfl, h5 rfl, h2'⟩
+
+/-! ### C-Closed Boundary-Polarized Preservation (Beyond MonochromaticAB) -/
+
+/-- Boundary-only polarized syntactic profile (dropping internal `MonochromaticAB`):
+`l` is anchored (`¬ AllAB a b l`), contains no `a` in its left outer `{a, b}`-block,
+and contains no `b` in its right outer `{a, b}`-block. -/
+def BoundaryPolarizedAB {α : Type} (a b : α) (l : List α) : Prop :=
+  ¬ AllAB a b l ∧
+  (∀ pre x suf, AllAB a b pre → l = pre ++ x :: suf → x ≠ a) ∧
+  (∀ init x suf, AllAB a b suf → l = init ++ x :: suf → x ≠ b)
+
+theorem polarizedAB_to_boundaryPolarizedAB {α : Type} [DecidableEq α] {a b : α} (hab : a ≠ b)
+    {l : List α} (hPol : PolarizedAB a b l) : BoundaryPolarizedAB a b l := by
+  rcases polarizedAB_decomp hab hPol with ⟨j, k, core, hl_eq, hne, hBI, _⟩
+  have hcore_split : ∃ c1 mid, core = c1 :: mid ∧ c1 ≠ a ∧ c1 ≠ b := by
+    cases core with
+    | nil => exact absurd rfl hne
+    | cons c1 mid =>
+      have hc1 := hBI.1 c1 mid rfl
+      exact ⟨c1, mid, rfl, hc1.1, hc1.2⟩
+  rcases hcore_split with ⟨c1, mid, hcore_c1, hc1a, hc1b⟩
+  have hcore_rev : ∃ mid' c2, core = mid' ++ [c2] ∧ c2 ≠ a ∧ c2 ≠ b := by
+    cases hr : core.reverse with
+    | nil => exact absurd (List.reverse_eq_nil_iff.mp hr) hne
+    | cons c2 xs =>
+      have hux : core = xs.reverse ++ [c2] := by
+        have := congrArg List.reverse hr
+        simpa [List.reverse_reverse, List.reverse_cons] using this
+      have hc2 := hBI.2 xs.reverse c2 hux
+      exact ⟨xs.reverse, c2, hux, hc2.1, hc2.2⟩
+  rcases hcore_rev with ⟨mid', c2, hcore_c2, hc2a, hc2b⟩
+  have no_bad_before_sep : ∀ (xb yg cs : α) (hxy : xb ≠ yg) (hcsa : cs ≠ a) (hcsb : cs ≠ b)
+      (p1 p2 s1 s2 : List α),
+      AllAB a b p1 → (∀ z ∈ p2, z = yg) → (xb = a ∨ xb = b) →
+      p1 ++ xb :: s1 = p2 ++ cs :: s2 → False := by
+    intro xb yg cs hxy hcsa hcsb p1
+    induction p1 with
+    | nil =>
+      intro p2 s1 s2 _ hp2 hxb heq
+      cases p2 with
+      | nil =>
+        simp only [List.nil_append, List.cons.injEq] at heq
+        rcases hxb with rfl | rfl
+        · exact hcsa heq.1.symm
+        · exact hcsb heq.1.symm
+      | cons w ws =>
+        simp only [List.nil_append, List.cons_append, List.cons.injEq] at heq
+        exact hxy (heq.1.trans (hp2 w (by simp)))
+    | cons z zs ih =>
+      intro p2 s1 s2 hz hp2 hxb heq
+      cases p2 with
+      | nil =>
+        simp only [List.cons_append, List.nil_append, List.cons.injEq] at heq
+        rcases hz z (by simp) with hza | hzb
+        · exact hcsa (heq.1.symm.trans hza)
+        · exact hcsb (heq.1.symm.trans hzb)
+      | cons w ws =>
+        simp only [List.cons_append, List.cons.injEq] at heq
+        exact ih ws s1 s2 (fun u hu => hz u (by simp [hu]))
+          (fun u hu => hp2 u (by simp [hu])) hxb heq.2
+  refine ⟨hPol.1, ?_, ?_⟩
+  · intro pre x suf hpre heq hxa
+    rw [hxa] at heq
+    exact no_bad_before_sep a b c1 hab hc1a hc1b pre (List.replicate j b) suf (mid ++ List.replicate k a)
+      hpre (fun z hz => (List.mem_replicate.mp hz).2) (Or.inl rfl)
+      (by rw [← heq, hl_eq, hcore_c1]; simp [List.append_assoc])
+  · intro init x suf hsuf heq hxb
+    rw [hxb] at heq
+    have hrev : suf.reverse ++ b :: init.reverse =
+        (List.replicate k a).reverse ++ c2 :: (mid'.reverse ++ (List.replicate j b).reverse) := by
+      have h1 : init ++ b :: suf = (List.replicate j b ++ mid') ++ c2 :: List.replicate k a := by
+        rw [← heq, hl_eq, hcore_c2]; simp [List.append_assoc]
+      have h2 := congrArg List.reverse h1
+      simpa [List.reverse_append, List.append_assoc] using h2
+    exact no_bad_before_sep b a c2 (Ne.symm hab) hc2a hc2b suf.reverse (List.replicate k a).reverse
+      init.reverse (mid'.reverse ++ (List.replicate j b).reverse)
+      (fun z hz => hsuf z (by simpa using hz))
+      (fun z hz => (List.mem_replicate.mp (by simpa using hz)).2) (Or.inr rfl) hrev
+
+theorem boundaryPolarizedAB_decomp {α : Type} [DecidableEq α] {a b : α} (_hab : a ≠ b)
+    {l : List α} (hBP : BoundaryPolarizedAB a b l) :
+    ∃ j k core, l = List.replicate j b ++ core ++ List.replicate k a ∧
+      core ≠ [] ∧ BoundaryIsolated a b core := by
+  rcases hBP with ⟨hNotAll, hNoOuterA, hNoOuterB⟩
+  have hpos : 0 < nonABCount a b l := by
+    apply Classical.byContradiction
+    intro hle
+    exact hNotAll (allAB_of_nonABCount_zero (Nat.eq_zero_of_not_pos hle))
+  rcases split_first_nonAB hpos with ⟨pre, c1, rest1, hpre, hc1, hl1⟩
+  have pre_eq_rep_b : ∀ base w : List α, AllAB a b base → AllAB a b w →
+      (∀ p x s, AllAB a b p → base ++ w = p ++ x :: s → x ≠ a) →
+      w = List.replicate w.length b := by
+    intro base w
+    induction w generalizing base with
+    | nil => intro _ _ _; rfl
+    | cons y ys ih =>
+      intro hbase hyys hnoA
+      have hy : y = a ∨ y = b := hyys y (by simp)
+      have hys : AllAB a b ys := fun z hz => hyys z (by simp [hz])
+      have hya_ne : y ≠ a := hnoA base y ys hbase (by simp)
+      have hyb : y = b := by
+        rcases hy with hya | hyb
+        · exact absurd hya hya_ne
+        · exact hyb
+      have hbase' : AllAB a b (base ++ [b]) := fun z hz => by
+        rw [List.mem_append] at hz
+        rcases hz with hz | hz
+        · exact hbase z hz
+        · simp at hz; exact Or.inr hz
+      have hys_rep := ih (base ++ [b]) hbase' hys (fun p x s hp heq =>
+        hnoA p x s hp (by simpa [hyb, List.append_assoc] using heq))
+      rw [hyb, List.length_cons, List.replicate_succ, ← hys_rep]
+  have hpre_eq : pre = List.replicate pre.length b :=
+    pre_eq_rep_b [] pre (fun _ h => by simp at h) hpre (fun p x s hp heq =>
+      hNoOuterA p x (s ++ [c1] ++ rest1) hp (by rw [hl1]; simpa [List.append_assoc] using congrArg (· ++ [c1] ++ rest1) heq))
+  let j := pre.length
+  have hl1' : l = List.replicate j b ++ [c1] ++ rest1 := by
+    rw [hl1, hpre_eq]
+  have hpos_rest : 0 < nonABCount a b (c1 :: rest1) := by
+    have h1 : nonABCount a b [c1] = 1 := by simp [nonABCount, hc1]
+    have h2 : nonABCount a b (c1 :: rest1) = nonABCount a b [c1] + nonABCount a b rest1 :=
+      nonABCount_append a b [c1] rest1
+    omega
+  rcases split_last_nonAB hpos_rest with ⟨mid_init, c2, suf, hc2, hsuf, hl2⟩
+  have hl_full : l = List.replicate j b ++ (mid_init ++ [c2]) ++ suf := by
+    calc l = List.replicate j b ++ [c1] ++ rest1 := hl1'
+      _ = List.replicate j b ++ (c1 :: rest1) := by simp [List.append_assoc]
+      _ = List.replicate j b ++ (mid_init ++ [c2] ++ suf) := by rw [hl2]
+      _ = List.replicate j b ++ (mid_init ++ [c2]) ++ suf := by simp [List.append_assoc]
+  have suf_eq_rep_a : ∀ base w : List α, AllAB a b w →
+      (∀ init x s2, AllAB a b s2 → base ++ w = init ++ x :: s2 → x ≠ b) →
+      w = List.replicate w.length a := by
+    intro base w
+    induction w generalizing base with
+    | nil => intro _ _; rfl
+    | cons y ys ih =>
+      intro hyys hnoB
+      have hy : y = a ∨ y = b := hyys y (by simp)
+      have hys : AllAB a b ys := fun z hz => hyys z (by simp [hz])
+      have hyb_ne : y ≠ b := hnoB base y ys hys (by simp)
+      have hya : y = a := by
+        rcases hy with hya | hyb
+        · exact hya
+        · exact absurd hyb hyb_ne
+      have hys_rep := ih (base ++ [a]) hys (fun init x s2 hs2 heq =>
+        hnoB init x s2 hs2 (by simpa [hya, List.append_assoc] using heq))
+      rw [hya, List.length_cons, List.replicate_succ, ← hys_rep]
+  have hsuf_eq : suf = List.replicate suf.length a :=
+    suf_eq_rep_a (List.replicate j b ++ (mid_init ++ [c2])) suf hsuf (fun init x s2 hs2 heq =>
+      hNoOuterB init x s2 hs2 (by rw [hl_full]; exact heq))
+  let k := suf.length
+  have hl_full' : l = List.replicate j b ++ (mid_init ++ [c2]) ++ List.replicate k a := by
+    rw [hl_full, hsuf_eq]
+  have hcore_ne : mid_init ++ [c2] ≠ [] := by simp
+  have hcore_BI : BoundaryIsolated a b (mid_init ++ [c2]) := by
+    refine ⟨?_, ?_⟩
+    · intro x t hx
+      have heq : x :: t ++ List.replicate k a = c1 :: rest1 := by
+        calc x :: t ++ List.replicate k a = (mid_init ++ [c2]) ++ List.replicate k a := by rw [hx]
+          _ = mid_init ++ [c2] ++ List.replicate k a := by simp [List.append_assoc]
+          _ = mid_init ++ [c2] ++ suf := by rw [← hsuf_eq]
+          _ = c1 :: rest1 := hl2.symm
+      simp only [List.cons_append, List.cons.injEq] at heq
+      rcases heq with ⟨rfl, _⟩
+      exact isAB_false_iff.mp hc1
+    · intro init x hx
+      have hlen : mid_init.length = init.length := by
+        have hl := congrArg List.length hx
+        simp at hl
+        exact hl
+      have hx2 : c2 = x := by
+        simpa using (List.append_inj hx hlen).2
+      subst hx2
+      exact isAB_false_iff.mp hc2
+  exact ⟨j, k, mid_init ++ [c2], hl_full', hcore_ne, hcore_BI⟩
+
+theorem sortAB_append_boundaryPolarized {α : Type} [DecidableEq α] {a b : α} (hab : a ≠ b)
+    {l : List α} (hBP : BoundaryPolarizedAB a b l) (p s : List α) :
+    sortAB a b (p ++ l ++ s) = sortAB a b p ++ sortAB a b l ++ sortAB a b s := by
+  rcases boundaryPolarizedAB_decomp hab hBP with ⟨j, k, core, hl_eq, hne, hBI⟩
+  have h_rev : ∃ core_pre c2, core = core_pre ++ [c2] ∧ c2 ≠ a ∧ c2 ≠ b := by
+    have ⟨u, x, hux⟩ : ∃ u x, core = u ++ [x] := by
+      cases hr : core.reverse with
+      | nil => exact absurd (List.reverse_eq_nil_iff.mp hr) hne
+      | cons x xs =>
+        refine ⟨xs.reverse, x, ?_⟩
+        have := congrArg List.reverse hr
+        simpa [List.reverse_reverse, List.reverse_cons] using this
+    rcases hBI.2 u x hux with ⟨hxa, hxb⟩
+    exact ⟨u, x, hux, hxa, hxb⟩
+  rcases h_rev with ⟨core_pre, c2, hcore_eq, hc2a, hc2b⟩
+  have hc2 : isAB a b c2 = false := isAB_false_iff.mpr ⟨hc2a, hc2b⟩
+  have hsort_nil : sortAB a b ([] : List α) = [] := rfl
+  have hsort_gen : ∀ u v : List α,
+      sortAB a b (u ++ (List.replicate j b ++ core ++ List.replicate k a) ++ v) =
+        sortAB a b u ++ (List.replicate j b ++ sortAB a b core ++ List.replicate k a) ++ sortAB a b v := by
+    intro u v
+    cases core_pre with
+    | nil =>
+      have hc : core = [c2] := hcore_eq
+      have hsort_c2 : sortAB a b [c2] = [c2] := by
+        have h1 : [c2] = ([] : List α) ++ c2 :: [] := rfl
+        rw [h1, sortAB_append_sep a b c2 hc2 [] [], hsort_nil]
+        rfl
+      rw [hc]
+      calc sortAB a b (u ++ (List.replicate j b ++ [c2] ++ List.replicate k a) ++ v)
+          = sortAB a b ((u ++ List.replicate j b) ++ c2 :: (List.replicate k a ++ v)) := by
+              simp only [List.append_assoc, List.cons_append, List.nil_append]
+        _ = sortAB a b (u ++ List.replicate j b) ++ [c2] ++ sortAB a b (List.replicate k a ++ v) :=
+              sortAB_append_sep a b c2 hc2 _ _
+        _ = (sortAB a b u ++ List.replicate j b) ++ [c2] ++ (List.replicate k a ++ sortAB a b v) := by
+              rw [sortAB_append_replicate_b hab u j, sortAB_replicate_a_append hab v k]
+        _ = sortAB a b u ++ (List.replicate j b ++ sortAB a b [c2] ++ List.replicate k a) ++ sortAB a b v := by
+              rw [hsort_c2]; simp only [List.append_assoc]
+    | cons c1 mid =>
+      have hc1_ab := hBI.1 c1 (mid ++ [c2]) (by rw [hcore_eq]; simp [List.cons_append])
+      have hc1 : isAB a b c1 = false := isAB_false_iff.mpr hc1_ab
+      have hsort_core : sortAB a b core = [c1] ++ sortAB a b mid ++ [c2] := by
+        have h1 : core = ([] : List α) ++ c1 :: (mid ++ [c2]) := by
+          simpa [List.cons_append] using hcore_eq
+        rw [h1, sortAB_append_sep a b c1 hc1 [] (mid ++ [c2]), hsort_nil, List.nil_append]
+        have h2 : mid ++ [c2] = mid ++ c2 :: [] := rfl
+        rw [h2, sortAB_append_sep a b c2 hc2 mid [], hsort_nil, List.append_nil]
+        simp only [List.append_assoc]
+      calc sortAB a b (u ++ (List.replicate j b ++ core ++ List.replicate k a) ++ v)
+          = sortAB a b ((u ++ List.replicate j b ++ c1 :: mid) ++ c2 :: (List.replicate k a ++ v)) := by
+              rw [hcore_eq]; simp only [List.append_assoc, List.cons_append, List.nil_append]
+        _ = sortAB a b ((u ++ List.replicate j b) ++ c1 :: mid) ++ [c2] ++ sortAB a b (List.replicate k a ++ v) := by
+              simpa [List.append_assoc] using sortAB_append_sep a b c2 hc2 (u ++ List.replicate j b ++ c1 :: mid) (List.replicate k a ++ v)
+        _ = (sortAB a b u ++ List.replicate j b ++ [c1] ++ sortAB a b mid) ++ [c2] ++
+              (List.replicate k a ++ sortAB a b v) := by
+              rw [sortAB_append_sep a b c1 hc1 (u ++ List.replicate j b) mid,
+                  sortAB_append_replicate_b hab u j, sortAB_replicate_a_append hab v k]
+        _ = sortAB a b u ++ (List.replicate j b ++ sortAB a b core ++ List.replicate k a) ++ sortAB a b v := by
+              rw [hsort_core]; simp only [List.append_assoc]
+  have hsort_l : sortAB a b l = List.replicate j b ++ sortAB a b core ++ List.replicate k a := by
+    have h0 := hsort_gen [] []
+    rw [← hl_eq] at h0
+    simpa [hsort_nil] using h0
+  have hres := hsort_gen p s
+  rw [← hl_eq, ← hsort_l] at hres
+  exact hres
+
+/-- `C`-closed boundary-polarized condition: every rule LHS satisfies `BoundaryPolarizedAB a b`,
+and every rule `r ∈ R` has a `C`-canonical representative `r' ∈ R` whose LHS equals
+`sortAB a b r.lhs` and whose RHS is `C`-equivalent to `r.rhs`. -/
+def CClosedPolarizedAB {α : Type} [DecidableEq α] (R : SRS α) (a b : α) : Prop :=
+  (∀ r ∈ R, BoundaryPolarizedAB a b r.lhs) ∧
+  (∀ r ∈ R, ∃ r' ∈ R, r'.lhs = sortAB a b r.lhs ∧ EquivC a b r.rhs r'.rhs)
+
+/-- **Open Problem 42(2) — `C`-Closed Polarized Preservation Theorem**:
+Strictly generalizes `polarized_preservation` by dropping internal `MonochromaticAB`:
+if `R` is strictly length-reducing, confluent, and `CClosedPolarizedAB R a b`
+(or `CClosedPolarizedAB R b a`), then `R ∪ {ab ↔ ba}` is confluent and `R` has
+unique normal forms modulo `C`. -/
+theorem cClosed_polarized_preservation {α : Type} [DecidableEq α] {R : SRS α}
+    (hSLR : StrictlyLengthReducing R) (hConf : Confluent R) (a b : α)
+    (hClosed : CClosedPolarizedAB R a b ∨ CClosedPolarizedAB R b a) :
+    Confluent (R ++ commRules a b) ∧ UniqueNormalFormsModC R a b := by
+  have helper : ∀ (x y : α), CClosedPolarizedAB R x y →
+      Confluent (R ++ commRules x y) ∧ UniqueNormalFormsModC R x y := by
+    intro x y hCXY
+    by_cases hxy : x = y
+    · subst hxy
+      have step_self : ∀ {u v : List α}, Step (R ++ commRules x x) u v → u = v ∨ Step R u v := by
+        intro u v hs
+        cases hs with
+        | mk p s r hr =>
+          simp [List.mem_append, commRules] at hr
+          rcases hr with hr | rfl
+          · exact Or.inr (Step.mk p s r hr)
+          · exact Or.inl rfl
+      have steps_to_R : ∀ {u v : List α}, Steps (R ++ commRules x x) u v → Steps R u v := by
+        intro u v hs
+        induction hs with
+        | refl => exact Steps.refl _
+        | tail _ st ih =>
+          rcases step_self st with rfl | hR
+          · exact ih
+          · exact Steps.tail ih hR
+      have hConfMod : Confluent (R ++ commRules x x) := by
+        intro w u v hu hv
+        rcases hConf w u v (steps_to_R hu) (steps_to_R hv) with ⟨m, hum, hvm⟩
+        exact ⟨m, stepsR_to_stepsR' hum, stepsR_to_stepsR' hvm⟩
+      exact ⟨hConfMod, (confluence_equivalences hSLR x x).2.2.mp hConfMod⟩
+    · have hConfMod : Confluent (R ++ commRules x y) := by
+        apply modulo_newman_length_reducing hSLR x y
+        intro w1 w2 u v h1 hC h2
+        cases h1 with
+        | mk p1 s1 r1 hr1 =>
+          cases h2 with
+          | mk p2 s2 r2 hr2 =>
+            rcases hCXY.2 r1 hr1 with ⟨r1', hr1', hlhs1, hrhs1⟩
+            rcases hCXY.2 r2 hr2 with ⟨r2', hr2', hlhs2, hrhs2⟩
+            let wStar := sortAB x y (p1 ++ r1.lhs ++ s1)
+            have hw1 : wStar = sortAB x y p1 ++ r1'.lhs ++ sortAB x y s1 := by
+              rw [show wStar = sortAB x y (p1 ++ r1.lhs ++ s1) from rfl,
+                  sortAB_append_boundaryPolarized hxy (hCXY.1 r1 hr1) p1 s1, ← hlhs1]
+            have hw2_eq : wStar = sortAB x y (p2 ++ r2.lhs ++ s2) :=
+              sortAB_eq_of_equivC hxy hC
+            have hw2 : wStar = sortAB x y p2 ++ r2'.lhs ++ sortAB x y s2 := by
+              rw [hw2_eq, sortAB_append_boundaryPolarized hxy (hCXY.1 r2 hr2) p2 s2, ← hlhs2]
+            let uStar := sortAB x y p1 ++ r1'.rhs ++ sortAB x y s1
+            let vStar := sortAB x y p2 ++ r2'.rhs ++ sortAB x y s2
+            have hsu : Step R wStar uStar := by
+              rw [hw1]; exact Step.mk (sortAB x y p1) (sortAB x y s1) r1' hr1'
+            have hsv : Step R wStar vStar := by
+              rw [hw2]; exact Step.mk (sortAB x y p2) (sortAB x y s2) r2' hr2'
+            rcases hConf wStar uStar vStar (Steps.tail (Steps.refl _) hsu) (Steps.tail (Steps.refl _) hsv) with
+              ⟨m, hum, hvm⟩
+            have hCu : EquivC x y (p1 ++ r1.rhs ++ s1) uStar :=
+              equivC_append (equivC_append (sortAB_equivC hxy p1) hrhs1) (sortAB_equivC hxy s1)
+            have hCv : EquivC x y (p2 ++ r2.rhs ++ s2) vStar :=
+              equivC_append (equivC_append (sortAB_equivC hxy p2) hrhs2) (sortAB_equivC hxy s2)
+            exact ⟨m, steps_trans (equivC_to_stepsR' hCu) (stepsR_to_stepsR' hum),
+              steps_trans (equivC_to_stepsR' hCv) (stepsR_to_stepsR' hvm)⟩
+      exact ⟨hConfMod, (confluence_equivalences hSLR x y).2.2.mp hConfMod⟩
+  rcases hClosed with hCAB | hCBA
+  · exact helper a b hCAB
+  · have hBA := (helper b a hCBA).1
+    have hConfAB : Confluent (R ++ commRules a b) := by
+      intro w u v hu hv
+      rcases hBA w u v (steps_comm_swap R b a hu) (steps_comm_swap R b a hv) with ⟨m, hum, hvm⟩
+      exact ⟨m, steps_comm_swap R a b hum, steps_comm_swap R a b hvm⟩
+    exact ⟨hConfAB, (confluence_equivalences hSLR a b).2.2.mp hConfAB⟩
+
+/-- Non-monochromatic `C`-closed boundary-polarized witness on `S3`:
+`{cabd → ab, cbad → ba}` fails `MonochromaticAB` yet preserves `Confluent (R ++ C)`
+and `UniqueNormalFormsModC R S3.a S3.b` by `cClosed_polarized_preservation`. -/
+def R_sym : SRS S3 :=
+  [ { lhs := [.c, .a, .b, .d], rhs := [.a, .b] },
+    { lhs := [.c, .b, .a, .d], rhs := [.b, .a] } ]
+
+theorem R_sym_slr : StrictlyLengthReducing R_sym := by
+  intro r hr; simp [R_sym] at hr; rcases hr with rfl | rfl <;> decide
+
+theorem R_sym_confluent : Confluent R_sym := by
+  apply newman_length_reducing R_sym_slr
+  intro w u v hu hv
+  rcases step_pair_disjoint_or_overlap hu hv with hjoin | ⟨_, d, _, _, r1, r2, hr1, hr2, hdlt, hne, _, _, heq⟩
+  · exact hjoin
+  · simp [R_sym] at hr1 hr2
+    rcases hr1 with rfl | rfl <;> rcases hr2 with rfl | rfl <;>
+      cases d with
+      | nil =>
+        simp only [List.nil_append, List.cons_append] at heq
+        first | (simp at heq; done) | (exfalso; rcases hne with hne | hne <;> exact absurd rfl hne)
+      | cons _ d1 => cases d1 with
+        | nil => simp at heq
+        | cons _ d2 => cases d2 with
+          | nil => simp at heq
+          | cons _ d3 => cases d3 with
+            | nil => simp at heq
+            | cons _ _ => simp at hdlt; omega
+
+theorem cClosed_nonmono_example :
+    StrictlyLengthReducing R_sym ∧ Confluent R_sym ∧
+    CClosedPolarizedAB R_sym S3.a S3.b ∧
+    (∃ r ∈ R_sym, ¬ MonochromaticAB S3.a S3.b r.lhs) ∧
+    Confluent (R_sym ++ commRules S3.a S3.b) ∧
+    UniqueNormalFormsModC R_sym S3.a S3.b := by
+  have check_cabd : ∀ y1 y2 : S3, BoundaryPolarizedAB S3.a S3.b [S3.c, y1, y2, S3.d] := by
+    intro y1 y2
+    refine ⟨fun h => by have := h S3.c (by simp); simp at this, ?_, ?_⟩
+    · intro pre x suf hpre heq hxa
+      cases pre with
+      | nil => simp at heq; exact absurd (heq.1.trans hxa) (by decide)
+      | cons y ys =>
+        simp at heq
+        rcases heq with ⟨rfl, _⟩
+        have := hpre S3.c (by simp); simp at this
+    · intro init x suf hsuf heq hxb
+      cases init with
+      | nil => simp at heq; exact absurd (heq.1.trans hxb) (by decide)
+      | cons _ t1 => cases t1 with
+        | nil =>
+          simp at heq
+          have hd : S3.d ∈ suf := by rw [← heq.2.2]; simp
+          have := hsuf S3.d hd; simp at this
+        | cons _ t2 => cases t2 with
+          | nil =>
+            simp at heq
+            have hd : S3.d ∈ suf := by rw [← heq.2.2.2]; simp
+            have := hsuf S3.d hd; simp at this
+          | cons _ t3 => cases t3 with
+            | nil =>
+              simp at heq
+              exact absurd (heq.2.2.2.1.trans hxb) (by decide)
+            | cons _ _ => simp at heq
+  have hClosed : CClosedPolarizedAB R_sym S3.a S3.b := by
+    refine ⟨?_, ?_⟩
+    · intro r hr
+      simp [R_sym] at hr
+      rcases hr with rfl | rfl
+      · exact check_cabd S3.a S3.b
+      · exact check_cabd S3.b S3.a
+    · intro r hr
+      simp [R_sym] at hr
+      rcases hr with rfl | rfl
+      · refine ⟨{ lhs := [.c, .a, .b, .d], rhs := [.a, .b] }, by simp [R_sym], ?_,
+          equivC_refl _ _ _⟩
+        decide
+      · refine ⟨{ lhs := [.c, .a, .b, .d], rhs := [.a, .b] }, by simp [R_sym], ?_, ?_⟩
+        · decide
+        · exact Steps.tail (Steps.refl _)
+            (Step.mk ([] : List S3) [] { lhs := [S3.b, .a], rhs := [S3.a, .b] } (by simp [commRules]))
+  have hNonMono : ∃ r ∈ R_sym, ¬ MonochromaticAB S3.a S3.b r.lhs := by
+    refine ⟨{ lhs := [.c, .a, .b, .d], rhs := [.a, .b] }, by simp [R_sym], ?_⟩
+    intro hm
+    exact hm.1 [.c] [.d] rfl
+  have hPres := cClosed_polarized_preservation R_sym_slr R_sym_confluent S3.a S3.b (Or.inl hClosed)
+  exact ⟨R_sym_slr, R_sym_confluent, hClosed, hNonMono, hPres.1, hPres.2⟩
 
 end Problem18Part2
 

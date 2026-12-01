@@ -19,16 +19,17 @@ With attribution to Paliath Narendran & Friedrich Otto (1988), Marvin L. Minsky 
 
 ## Summary of Formalized Results
 
-All theorems are proved in standalone **zero-import Lean 4.36.0** (`leanprover/lean4:v4.36.0`, 6,589 lines, zero `sorry`/`admit`/`axiom`/`native_decide`, audited across **1,352 declarations** using only standard axioms `propext`, `Classical.choice`, `Quot.sound`):
+All theorems are proved in standalone **zero-import Lean 4.36.0** (`leanprover/lean4:v4.36.0`, 7,502 lines, zero `sorry`/`admit`/`axiom`/`native_decide`, audited across **1,373 declarations** using only standard axioms `propext`, `Classical.choice`, `Quot.sound`):
 
 1. **Abstract Rewriting & Modulo Equivalence (`confluence_equivalences`, `modulo_newman_length_reducing`, `equivC_iff_blockEquiv`):**
    - Proves the 4-way equivalence $\mathrm{Confluent}(R \cup C) \iff \mathrm{ChurchRosser}(R \cup C) \iff \mathrm{ConfluentModC}(R, C) \iff \mathrm{UniqueNormalFormsModC}(R, C)$ for any finite strictly length-reducing $R$ and $C = \{ab \leftrightarrow ba\}$.
    - Characterizes $\equiv_C$ via matching non-$\{a,b\}$ separators and multiplicity-preserving $\{a,b\}$-blocks.
-2. **Open Problem 42(2) — Complete 16-Profile If-and-Only-If Dichotomy (`polarized_preservation`, `syntactic_profile_dichotomy`, `sharpness_drop_*`):**
+2. **Open Problem 42(2) — Complete 16-Profile IFF Dichotomy & $C$-Closed Extension (`polarized_preservation`, `syntactic_profile_dichotomy`, `cClosed_polarized_preservation`, `sharpness_drop_*`):**
    - Classifies **all $2^4 = 16$** boundary-letter profiles $(L_a, L_b, R_a, R_b)$ over general strictly length-reducing confluent anchored $\{a,b\}$-monochromatic SRSs: `syntactic_profile_dichotomy` proves that uniqueness of normal forms modulo $C$ holds universally **if and only if** $(L_a = \text{false} \land R_b = \text{false}) \lor (L_b = \text{false} \land R_a = \text{false})$ (**7 preserving profiles vs. 9 failing profiles**), generalized cleanly by `polarized_preservation` (`PolarizedAB a b` or `PolarizedAB b a`) via the canonical block sorter `sortAB`.
+   - **Beyond `MonochromaticAB` (`BoundaryPolarizedAB`, `CClosedPolarizedAB`, `cClosed_polarized_preservation`, `cClosed_nonmono_example`):** Drops internal `MonochromaticAB` whenever every rule LHS satisfies `BoundaryPolarizedAB` and every rule $r \in R$ admits a $C$-canonical counterpart $r' \in R$ with $r'.\mathrm{lhs} = \mathrm{sortAB}(r.\mathrm{lhs})$ and $r.\mathrm{rhs} \equiv_C r'.\mathrm{rhs}$, witnessed concretely by `R_sym = [cabd -> ab, cbad -> ba]`.
    - Specializes to two-sided isolation (`syntactic_preservation` under `BoundaryIsolated` + `MonochromaticAB`) and provides **five** mechanized sharpness counterexamples (`sharpness_drop_anchored` for $R_0 = [aa \to d, ad \to d, da \to d, dd \to d]$, `sharpness_drop_boundary_no_a` for $R_1 = [xb \to y_1, bz \to y_2, y_1 z \to u, x y_2 \to u]$ with zero occurrences of $a$, `sharpness_drop_right_boundary`, `sharpness_drop_left_boundary`, and `sharpness_drop_monochromatic`).
-3. **Anchored Bridge-Free Decidability (`bridge_free_bounded_counterexample`):**
-   - Even without `MonochromaticAB`, proves that every strictly length-reducing, `AnchoredRules`, `BridgeFree` SRS $R$ with $a \neq b$ that fails confluence modulo $C$ admits a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ bounded by $|w_1| \le 2L^2 + 5L$ ($L = \mathrm{maxLhsLen}(R)$), establishing decidability of confluence modulo $C$ for this entire subclass.
+3. **Safe-Unanchored & Anchored Bridge-Free Decidability (`bridge_free_safe_unanchored_bounded_counterexample`, `bridge_free_bounded_counterexample`):**
+   - Generalizes `outer_left_extract` and the bounded counterexample theorem from `AnchoredRules` to `SafeUnanchoredRules` (`AllAB a b r.lhs → AllAB a b r.rhs`, permitting pure commutative-submonoid rules over $\{a,b\}$): every strictly length-reducing, `SafeUnanchoredRules`, `BridgeFree` SRS $R$ with $a \neq b$ that fails confluence modulo $C$ admits a non-joinable modulo-$C$ peak $(w_1, w_2, u, v)$ bounded by $|w_1| \le 2L^2 + 5L$ ($L = \mathrm{maxLhsLen}(R)$), establishing decidability of confluence modulo $C$ for this entire subclass (`bridge_free_bounded_counterexample` follows immediately as the anchored specialization).
 4. **Open Problem 42(1) — Zero-Import 2-Counter Minsky Reduction (`open_problem_42_part1`, `buildSRS_comm_confluence_iff_not_halts`, `buildSRS_unModC_iff_not_halts`):**
    - Constructs a strictly length-reducing, `AnchoredRules` SRS `buildSRS M` (with a single non-sink bridge `{trig1Rule, trig2Rule}`) for any 2-counter Minsky machine `M` (`CounterMachine n`) via $2^x 3^y 5^t$ unary encoding with `.chk` lookahead verification ($D = 30$), proving $\mathrm{Confluent}(\mathrm{buildSRS}\ M \cup C) \iff \mathrm{ConfluentModC}(\mathrm{buildSRS}\ M, a, b) \iff \mathrm{UniqueNormalFormsModC}(\mathrm{buildSRS}\ M, C) \iff \neg \mathrm{Halts}(M)$, plus concrete 1-state halting and looping witnesses (`haltingMachine_not_confluent`, `loopingMachine_confluent`).
 
@@ -46,8 +47,8 @@ python3 verify_adversarial_traces.py
 
 ## Files
 
-- [`ARXC30100Problem18.lean`](ARXC30100Problem18.lean) — Self-contained zero-import Lean 4.36.0 formalization (6,589 lines, 1,352 declarations, standard axioms only)
-- [`verify_adversarial_traces.py`](verify_adversarial_traces.py) — Deterministic verifier covering all 5 sharpness counterexamples (`R0`, `R1`, `R2`, `R2'`, `R3`), polarized preservation witnesses, all 16 boundary profiles, $2L^2+5L$ bridge-free peak bound, Minsky structural invariants, unary rewriting traces, and `.chk` adversarial rejections
+- [`ARXC30100Problem18.lean`](ARXC30100Problem18.lean) — Self-contained zero-import Lean 4.36.0 formalization (7,502 lines, 1,373 declarations, standard axioms only)
+- [`verify_adversarial_traces.py`](verify_adversarial_traces.py) — Deterministic verifier covering all 5 sharpness counterexamples (`R0`, `R1`, `R2`, `R2'`, `R3`), polarized preservation witnesses, `CClosedPolarizedAB` (`R_sym`), all 16 boundary profiles, $2L^2+5L$ bridge-free & `SafeUnanchoredRules` peak bounds, Minsky structural invariants, unary rewriting traces, and `.chk` adversarial rejections
 - [`trace_report.json`](trace_report.json) — Deterministic JSON output of `verify_adversarial_traces.py`
 - [`paper/ARXC30100_Problem18.md`](paper/ARXC30100_Problem18.md) — Technical report & Lean theorem index
 - [`paper/problem18_commutation_confluence.tex`](paper/problem18_commutation_confluence.tex) — Standalone LaTeX manuscript
