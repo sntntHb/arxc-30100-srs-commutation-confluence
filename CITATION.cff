@@ -7,7 +7,7 @@ authors:
 version: "3.0.0"
 date-released: "2026-12-01"
 repository-code: "https://github.com/sntntHb/arxc-30100-srs-commutation-confluence"
-doi: "10.5281/zenodo.24697230"
+doi: "10.5281/zenodo.24716635"
 license: "MIT"
 keywords:
   - "string rewriting systems"

@@ -1,10 +1,10 @@
 # ARXC-30100 — Formal Lean 4.36.0 Proof & Adversarial Trace Verifier for Confluence Modulo Commutation in String Rewriting Systems
 
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/arxc-30100-srs-commutation-confluence/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/arxc-30100-srs-commutation-confluence/actions/workflows/verify.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24697230.svg)](https://doi.org/10.5281/zenodo.24697230)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24716635.svg)](https://doi.org/10.5281/zenodo.24716635)
 
 - **Zenodo Concept DOI (all versions):** `10.5281/zenodo.24695022` ([https://doi.org/10.5281/zenodo.24695022](https://doi.org/10.5281/zenodo.24695022))
-- **Zenodo Archive (`v2.0.0`):** `10.5281/zenodo.24697230` ([https://zenodo.org/records/24697230](https://zenodo.org/records/24697230))
+- **Zenodo Archive (`v3.0.0`):** `10.5281/zenodo.24716635` ([https://zenodo.org/records/24716635](https://zenodo.org/records/24716635))
 - **Unsolved Science PR:** [`Okidoki9903/unsolved-science#2781`](https://github.com/Okidoki9903/unsolved-science/pull/2781)
 
 Standalone **zero-import Lean 4.36.0** (standard library only, no Mathlib) formalization ([`ARXC30100Problem18.lean`](ARXC30100Problem18.lean)) and deterministic adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) resolving Assaf Kfoury's Open Problem 42 (Section 5.13, Problem 18(1) & 18(2), **ARXC-30100**):
